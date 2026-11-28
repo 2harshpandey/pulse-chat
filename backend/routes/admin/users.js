@@ -9,7 +9,7 @@ const { adminLimiter, adminAuth, extractIp, toSafeLoggedInUserList } = require('
 const { WebSocket } = require('ws');
 
 module.exports = (wss, broadcasts) => {
-  const { broadcastToAdmins, broadcastOnlineUsers } = broadcasts;
+  const { broadcastToAdmins, broadcastOnlineUsers, broadcast } = broadcasts;
   const router = express.Router();
 
   router.get('/api/admin/users', adminLimiter, adminAuth, async (req, res) => {
@@ -35,16 +35,20 @@ module.exports = (wss, broadcasts) => {
     const { loggedInUsers, onlineUsers, typingUsers, typingTimeouts, pendingDisconnects } = getRoomState(roomId);
 
     const targetUser = loggedInUsers.get(userId) || onlineUsers.get(userId);
-    const username = targetUser?.username || 'Unknown';
+    let username = targetUser?.username || '';
+    let kickedCount = 0;
 
     // Send force_logout to the specific user's WebSocket(s)
     wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN && client.userId === userId && !client.isAdmin && client.roomId === roomId) {
+        kickedCount += 1;
+        if (!username && client.username) username = client.username;
         client.sessionToken = null;
         client.send(JSON.stringify({ type: 'force_logout', message: 'You have been logged out by an administrator.' }));
         setTimeout(() => client.terminate(), 500);
       }
     });
+    if (!username) username = 'Unknown';
 
     // Remove from tracking maps
     onlineUsers.delete(userId);
@@ -75,6 +79,14 @@ module.exports = (wss, broadcasts) => {
     broadcastToAdmins(roomId, 'user_force_logged_out', { userId, username });
     broadcastToAdmins(roomId, 'activity', `User '${username}' was force-logged out by admin.`);
     broadcastOnlineUsers(roomId);
+    if (typeof broadcast === 'function' && (targetUser || kickedCount > 0)) {
+      broadcast(roomId, {
+        type: 'system_notification',
+        id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: `${username} has been kicked out by an administrator.`,
+        timestamp: new Date().toISOString(),
+      });
+    }
 
     res.json({ success: true, message: `User '${username}' has been logged out.` });
   });
@@ -134,11 +146,11 @@ module.exports = (wss, broadcasts) => {
     const safeReason = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
 
     try {
-      const { loggedInUsers, onlineUsers, typingUsers, typingTimeouts } = getRoomState(roomId);
+      const { loggedInUsers, onlineUsers, typingUsers, typingTimeouts, pendingDisconnects } = getRoomState(roomId);
       // Gather all known fingerprints for this user
       const fp = userFingerprints.get(userId);
       const userInfo = loggedInUsers.get(userId) || onlineUsers.get(userId);
-      const resolvedUsername = safeUsername || userInfo?.username || 'Unknown';
+      let resolvedUsername = safeUsername || userInfo?.username || 'Unknown';
 
       const fingerprints = {
         ips: [],
@@ -222,19 +234,29 @@ module.exports = (wss, broadcasts) => {
       }
 
       // Force logout the blocked user immediately
+      let kickedCount = 0;
       wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN && client.userId === userId && !client.isAdmin && client.roomId === roomId) {
+          kickedCount += 1;
+          if (resolvedUsername === 'Unknown' && client.username) {
+            resolvedUsername = client.username;
+          }
           client.sessionToken = null;
           client.send(JSON.stringify({ type: 'force_logout', message: 'You have been blocked from this chat room.' }));
           setTimeout(() => client.terminate(), 500);
         }
       });
+      const wasActiveInChat = Boolean(userInfo || kickedCount > 0);
       onlineUsers.delete(userId);
       loggedInUsers.delete(userId);
       typingUsers.delete(userId);
       if (typingTimeouts && typingTimeouts.has(userId)) {
         clearTimeout(typingTimeouts.get(userId));
         typingTimeouts.delete(userId);
+      }
+      if (pendingDisconnects && pendingDisconnects.has(userId)) {
+        clearTimeout(pendingDisconnects.get(userId));
+        pendingDisconnects.delete(userId);
       }
 
       // Invalidate session in MongoDB so the blocked user's token cannot re-authenticate
@@ -253,6 +275,14 @@ module.exports = (wss, broadcasts) => {
       broadcastToAdmins(roomId, 'user_blocked', blockedUser);
       broadcastToAdmins(roomId, 'activity', `User '${username || 'Unknown'}' has been blocked.`);
       broadcastOnlineUsers(roomId);
+      if (typeof broadcast === 'function' && wasActiveInChat) {
+        broadcast(roomId, {
+          type: 'system_notification',
+          id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          text: `${resolvedUsername} has been blocked by an administrator.`,
+          timestamp: new Date().toISOString(),
+        });
+      }
 
       res.json({ success: true, blockedUser });
     } catch (error) {
