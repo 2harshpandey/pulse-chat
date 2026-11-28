@@ -64,13 +64,14 @@ export const INITIAL_HISTORY_BATCH_SIZE = 80;
 export const HISTORY_PAGE_SIZE = 50;
 
 /**
- * Maximum number of messages kept in React state at any time.
+ * Maximum number of messages kept in React state / DOM at any time.
  * When prepending older messages pushes the array above this cap,
  * messages are evicted from the tail (newest end) of the window.
  * Symmetric eviction from the head happens on forward (newer) loads.
- * 200 gives ~10 viewport-heights of buffer on both sides.
+ * Keeping this bounded at 120 prevents excessive DOM, gesture, and media
+ * memory pressure on mobile devices while preserving ~6 screens of scroll buffer.
  */
-export const MAX_MESSAGES_WINDOW = 200;
+export const MAX_MESSAGES_WINDOW = 120;
 
 /**
  * Pixels from the BOTTOM of the scroller at which we start loading
@@ -98,7 +99,7 @@ export const quoteWarn = (..._args: unknown[]) => {};
 export const MAX_LINK_PREVIEW_CACHE_ENTRIES = 250;
 
 export const MAX_NEW_MESSAGE_INDICATOR_COUNT = 99;
-export const MAX_LOADED_MEDIA_TRACKING = 800;
+export const MAX_LOADED_MEDIA_TRACKING = 250;
 export const MAX_QUOTE_JUMP_STACK_DEPTH = 64;
 export const MAX_QUOTE_AUTO_LOAD_PAGES = 120;
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { isNonTouchDevice, isPhotoOrGif, isGifMessage, hasMediaAttachment, copyImageToClipboard } from './utils';
@@ -492,7 +491,7 @@ describe('MediaGalleryModal Copy Image Button', () => {
 
 describe('Video Player Control Styles', () => {
   it('renders CVPBottomRow with visible overflow to prevent hover clipping', () => {
-    const { container } = render(
+    render(
       <CVPBottomRow data-testid="cvp-bottom-row">
         <CVPIconBtn data-testid="cvp-btn">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg>

@@ -12,6 +12,7 @@ import {
   audioDurationCache,
   setAudioDurationCache,
   resolveAudioDuration,
+  markBlobUrlRevoked,
   getPresenceActivityForFile,
   getPresenceActivityForFiles,
   extractFilesFromClipboard,
@@ -28,6 +29,8 @@ interface UseChatComposerProps {
   inputMessage: string;
   setInputMessage: React.Dispatch<React.SetStateAction<string>>;
   inputMessageRef: React.MutableRefObject<string>;
+  subscribeInputMessage?: (listener: () => void) => () => void;
+  getInputMessageSnapshot?: () => string;
   userId: string;
   roomId: string;
   userProfile: UserProfile | null | undefined;
@@ -104,13 +107,13 @@ export function useChatComposer({
   inputMessage,
   setInputMessage,
   inputMessageRef,
+  subscribeInputMessage,
+  getInputMessageSnapshot,
   userId,
   roomId,
   userProfile,
   ws,
   safeSend: safeSendProp,
-  isMobileView,
-  stableViewportHeightRef,
   chatContainerRef,
   messageInputRef,
   inputOverlayRef,
@@ -122,9 +125,7 @@ export function useChatComposer({
   startSendingActivity,
   stopSendingActivity,
   editingMessageId,
-  setEditingMessageId,
   editingMessageOriginalText,
-  priorDraftBeforeEdit,
   handleStartEdit,
   handleCancelEdit,
   replyingTo,
@@ -180,24 +181,33 @@ export function useChatComposer({
   const pendingWsQueueRef = useRef<string[]>([]);
   const isWsConnectingListenerAttachedRef = useRef<boolean>(false);
   const createdBlobUrlsRef = useRef<Set<string>>(new Set());
+  const blobRevokeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const revokeTrackedBlobUrl = useCallback((url: string) => {
+    createdBlobUrlsRef.current.delete(url);
+    markBlobUrlRevoked(url);
+    try {
+      URL.revokeObjectURL(url);
+    } catch (_) {}
+  }, []);
 
   const registerBlobUrl = useCallback((url: string): string => {
     createdBlobUrlsRef.current.add(url);
     if (createdBlobUrlsRef.current.size > 20) {
       const oldest = createdBlobUrlsRef.current.values().next().value;
       if (oldest) {
-        createdBlobUrlsRef.current.delete(oldest);
-        try {
-          URL.revokeObjectURL(oldest);
-        } catch (_) {}
+        revokeTrackedBlobUrl(oldest);
       }
     }
     return url;
-  }, []);
+  }, [revokeTrackedBlobUrl]);
 
   useEffect(() => {
     return () => {
+      blobRevokeTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+      blobRevokeTimersRef.current.clear();
       createdBlobUrlsRef.current.forEach((url) => {
+        markBlobUrlRevoked(url);
         try {
           URL.revokeObjectURL(url);
         } catch (_) {}
@@ -226,20 +236,27 @@ export function useChatComposer({
     userProfile,
     inputMessage,
     setInputMessage,
+    subscribeInputMessage,
+    getInputMessageSnapshot,
   });
 
-  // Input layout sync on value change
-  useLayoutEffect(() => {
+  const syncComposerInputLayout = useCallback((value: string) => {
     if (skipNextInputLayoutSyncRef.current) {
       skipNextInputLayoutSyncRef.current = false;
       return;
     }
-    if (inputMessage) {
-      syncInputLayerLayout(messageInputRef.current, inputMessage, true);
+    if (value) {
+      syncInputLayerLayout(messageInputRef.current, value, true);
     } else {
       resetInputLayerHeight();
     }
-  }, [inputMessage, messageInputRef, resetInputLayerHeight, skipNextInputLayoutSyncRef, syncInputLayerLayout]);
+  }, [messageInputRef, resetInputLayerHeight, skipNextInputLayoutSyncRef, syncInputLayerLayout]);
+
+  // Input layout sync on value change (for callers passing reactive inputMessage state directly)
+  useLayoutEffect(() => {
+    if (subscribeInputMessage) return;
+    syncComposerInputLayout(inputMessage);
+  }, [inputMessage, subscribeInputMessage, syncComposerInputLayout]);
 
   const { tryEditLastSentMessage } = useComposerShortcuts({
     userId,
@@ -439,12 +456,14 @@ export function useChatComposer({
     safeSend({ ...broadcastPayload, clientTempId: tempId, roomId });
     if (revokeLocalBlobDelayMs && message.localBlobUrl) {
       const blobToRevoke = message.localBlobUrl;
-      setTimeout(() => {
-        try {
-          URL.revokeObjectURL(blobToRevoke);
-          createdBlobUrlsRef.current.delete(blobToRevoke);
-        } catch (_) {}
+      const timerId = setTimeout(() => {
+        blobRevokeTimersRef.current.delete(timerId);
+        revokeTrackedBlobUrl(blobToRevoke);
+        setMessages((prev) =>
+          prev.map((m) => ((m as any).localBlobUrl === blobToRevoke ? { ...m, localBlobUrl: undefined } : m))
+        );
       }, revokeLocalBlobDelayMs);
+      blobRevokeTimersRef.current.add(timerId);
     }
   };
 
@@ -646,8 +665,9 @@ export function useChatComposer({
 
   // Send message
   const handleSendMessage = async () => {
+    const currentInput = inputMessageRef.current;
     if (editingMessageId) {
-      const trimmed = inputMessage.trim();
+      const trimmed = currentInput.trim();
       const originalMessage = messagesRef?.current?.find(
         (m) => m.id === editingMessageId || (m as any)._id === editingMessageId
       );
@@ -675,8 +695,8 @@ export function useChatComposer({
       return;
     }
 
-    if (!stagedFile && !stagedGif && !inputMessage.trim()) return;
-    if (inputMessage.length > MAX_MESSAGE_LENGTH) return;
+    if (!stagedFile && !stagedGif && !currentInput.trim()) return;
+    if (currentInput.length > MAX_MESSAGE_LENGTH) return;
     if (!ws.current || (ws.current.readyState !== WebSocket.OPEN && ws.current.readyState !== WebSocket.CONNECTING) || !userProfile) return;
 
     if (hasMoreNewerMessagesRef.current) {
@@ -712,7 +732,7 @@ export function useChatComposer({
         originalName: stagedFile.name,
         size: stagedFile.size,
         duration: audioDuration,
-        text: inputMessage,
+        text: currentInput,
         timestamp: new Date().toISOString(),
         replyingTo: replyContext,
         isUploading: true,
@@ -738,7 +758,7 @@ export function useChatComposer({
         username: userProfile?.username || '',
         type: 'image',
         url: stagedGif.url,
-        text: inputMessage,
+        text: currentInput,
         timestamp: new Date().toISOString(),
         replyingTo: replyContext,
       };
@@ -756,7 +776,7 @@ export function useChatComposer({
         userId,
         username: userProfile?.username || '',
         type: 'text',
-        text: inputMessage,
+        text: currentInput,
         timestamp: new Date().toISOString(),
         replyingTo: replyContext,
       };
@@ -920,9 +940,10 @@ export function useChatComposer({
       if (!pastedText) return;
 
       e.preventDefault();
-      const selectionStart = textarea.selectionStart ?? inputMessage.length;
+      const currentInput = inputMessageRef.current;
+      const selectionStart = textarea.selectionStart ?? currentInput.length;
       const selectionEnd = textarea.selectionEnd ?? selectionStart;
-      const nextValue = `${inputMessage.slice(0, selectionStart)}${pastedText}${inputMessage.slice(selectionEnd)}`.slice(0, MAX_MESSAGE_LENGTH);
+      const nextValue = `${currentInput.slice(0, selectionStart)}${pastedText}${currentInput.slice(selectionEnd)}`.slice(0, MAX_MESSAGE_LENGTH);
       const nextCaretPosition = Math.min(selectionStart + pastedText.length, nextValue.length);
 
       skipNextInputLayoutSyncRef.current = true;
@@ -1038,6 +1059,9 @@ export function useChatComposer({
     inputMessage,
     setInputMessage,
     inputMessageRef,
+    subscribeInputMessage,
+    getInputMessageSnapshot,
+    syncComposerInputLayout,
     normalizedOverlayMessage,
     isPlusMenuOpen,
     setIsPlusMenuOpen,

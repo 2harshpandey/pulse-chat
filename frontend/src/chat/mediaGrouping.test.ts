@@ -186,6 +186,17 @@ describe('Media grouping logic (WhatsApp / Telegram style)', () => {
       const preview = getMediaGatePreviewUrl('image', rawUploadUrl);
       expect(preview).toBe('');
     });
+
+    it('extracts static Frame 1 still URLs for off-screen Cloudinary and Giphy animated GIFs', async () => {
+      const { getGifStillPreviewUrl } = await import('./utils');
+      expect(getGifStillPreviewUrl('https://media.giphy.com/media/abc123/giphy.gif')).toBe(
+        'https://media.giphy.com/media/abc123/200w_s.gif'
+      );
+      expect(
+        getGifStillPreviewUrl('https://res.cloudinary.com/demo/image/upload/v1/pulse-chat/funny.gif')
+      ).toBe('https://res.cloudinary.com/demo/image/upload/f_jpg,pg_1,q_auto/v1/pulse-chat/funny.gif');
+      expect(getGifStillPreviewUrl('https://evil.com/funny.gif')).toBe('');
+    });
   });
 
   describe('MediaGalleryModal React hook rules', () => {

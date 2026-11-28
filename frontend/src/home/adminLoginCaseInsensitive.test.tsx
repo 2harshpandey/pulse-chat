@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import React from 'react';
 import { render, fireEvent, renderHook, act } from '@testing-library/react';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { useHomeController } from './hooks/useHomeController';
@@ -199,7 +198,7 @@ describe('useHomeController - Case Insensitive Admin Login Form', () => {
   });
 
   it('handles full admin URL pasted into the form and navigates to the extracted room', async () => {
-    global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    global.fetch = vi.fn().mockImplementation((url: string, _init?: RequestInit) => {
       if (url.includes('/api/rooms/dev_lounge/meta')) {
         return Promise.resolve({
           ok: true,

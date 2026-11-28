@@ -471,6 +471,9 @@ export function ChatWindowView({ chat }: ChatWindowViewProps) {
         inputOverlayRef={inputOverlayRef}
         messageInputRef={messageInputRef}
         inputMessage={inputMessage}
+        subscribeInputMessage={composer.subscribeInputMessage}
+        getInputMessageSnapshot={composer.getInputMessageSnapshot}
+        onSyncInputLayout={composer.syncComposerInputLayout}
         onInputChange={composer.handleInputChange}
         onInputFocus={viewport.handleInputFocus}
         onInputBlur={viewport.handleInputBlur}

@@ -6,7 +6,7 @@ import { MessageQuotedPreview } from './components/message/MessageQuotedPreview'
 import { MessageActionMenuPortal } from './components/message/MessageActionMenuPortal';
 import { ChatFooter } from './components/ChatFooter';
 import type { Message } from './types';
-import { setAudioDurationCache, isCloudinaryUrl } from './utils';
+import { setAudioDurationCache, isCloudinaryUrl, markBlobUrlRevoked } from './utils';
 
 // Mock audio element behavior in jsdom
 beforeEach(() => {
@@ -846,6 +846,251 @@ describe('Voice Messaging System', () => {
         fireEvent.click(button);
       });
       expect(window.HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    });
+
+    it('switches idle player from revoked localBlobUrl to remote url and plays in 1 click without load error', async () => {
+      const blobUrl = 'blob:http://localhost:3000/expired-voice-blob';
+      const remoteUrl = 'https://res.cloudinary.com/pulse/video/upload/v1/voice-saved.webm';
+      const msg: Message = {
+        id: 'temp_voice_old',
+        clientTempId: 'temp_voice_old',
+        localBlobUrl: blobUrl,
+        userId: 'user_1',
+        username: 'Me',
+        type: 'audio',
+        url: blobUrl,
+        duration: 18,
+        isUploading: true,
+        timestamp: new Date().toISOString(),
+      };
+
+      const { container, rerender } = render(
+        <AudioMessagePlayer msg={msg} sender="me" isSelectModeActive={false} />
+      );
+
+      // Upload finishes with remote Cloudinary URL
+      await act(async () => {
+        rerender(
+          <AudioMessagePlayer
+            msg={{ ...msg, id: 'mongo_old_1', url: remoteUrl, isUploading: false }}
+            sender="me"
+            isSelectModeActive={false}
+          />
+        );
+      });
+
+      const audioElement = container.querySelector('audio')!;
+      expect(audioElement.getAttribute('src')).toBe(blobUrl);
+
+      // Background cleanup revokes the blob URL 60s later while idle
+      await act(async () => {
+        markBlobUrlRevoked(blobUrl);
+      });
+
+      // Player must seamlessly transition to remoteUrl before user ever taps play
+      expect(audioElement.getAttribute('src')).toBe(remoteUrl);
+
+      // User jumps back 15-20 mins later and taps play once -> must play immediately in 1 click!
+      const playBtn = screen.getByLabelText('Play voice message');
+      await act(async () => {
+        fireEvent.click(playBtn);
+      });
+
+      expect(screen.getByLabelText('Pause voice message')).toBeDefined();
+      expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('defers revoked localBlobUrl swap until active playback ends, then switches cleanly', async () => {
+      const blobUrl = 'blob:http://localhost:3000/playing-voice-blob';
+      const remoteUrl = 'https://res.cloudinary.com/pulse/video/upload/v1/voice-playing.webm';
+      const msg: Message = {
+        id: 'temp_voice_active',
+        clientTempId: 'temp_voice_active',
+        localBlobUrl: blobUrl,
+        userId: 'user_1',
+        username: 'Me',
+        type: 'audio',
+        url: blobUrl,
+        duration: 20,
+        isUploading: true,
+        timestamp: new Date().toISOString(),
+      };
+
+      const { container, rerender } = render(
+        <AudioMessagePlayer msg={msg} sender="me" isSelectModeActive={false} />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Play voice message'));
+      });
+      expect(screen.getByLabelText('Pause voice message')).toBeDefined();
+
+      await act(async () => {
+        rerender(
+          <AudioMessagePlayer
+            msg={{ ...msg, id: 'mongo_active_1', url: remoteUrl, isUploading: false }}
+            sender="me"
+            isSelectModeActive={false}
+          />
+        );
+      });
+
+      // Revocation arrives mid-playback
+      await act(async () => {
+        markBlobUrlRevoked(blobUrl);
+      });
+
+      const audioElement = container.querySelector('audio')!;
+      // Must NOT interrupt active playback mid-sentence
+      expect(audioElement.getAttribute('src')).toBe(blobUrl);
+      expect(screen.getByLabelText('Pause voice message')).toBeDefined();
+
+      // Once playback ends, src switches cleanly to remoteUrl
+      await act(async () => {
+        fireEvent.ended(audioElement);
+      });
+      expect(audioElement.getAttribute('src')).toBe(remoteUrl);
+    });
+
+    it('does not call audio.load() synchronously before play() on cold remote audio and auto-retries AbortError on 1st click', async () => {
+      const remoteUrl = 'https://res.cloudinary.com/pulse/video/upload/v1/old-quoted-voice.webm';
+      const remoteMsg: Message = {
+        id: 'msg_old_quoted_1',
+        userId: 'user_remote',
+        username: 'Alice',
+        type: 'audio',
+        url: remoteUrl,
+        duration: 24,
+        isUploading: false,
+        timestamp: new Date().toISOString(),
+      };
+
+      const playMock = vi.fn()
+        .mockRejectedValueOnce(Object.assign(new Error('interrupted'), { name: 'AbortError' }))
+        .mockResolvedValueOnce(undefined);
+      window.HTMLMediaElement.prototype.play = playMock;
+
+      const { container } = render(
+        <AudioMessagePlayer msg={remoteMsg} sender="other" isSelectModeActive={false} />
+      );
+
+      const audioElement = container.querySelector('audio')!;
+      vi.mocked(window.HTMLMediaElement.prototype.load).mockClear();
+
+      // 1st click when audio is cold (readyState === 0)
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Play voice message'));
+      });
+
+      // Must NOT call load() synchronously before play() (prevents AbortError race)
+      expect(window.HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+
+      // Trigger canplay so the AbortError retry fires immediately within the user gesture
+      await act(async () => {
+        fireEvent.canPlay(audioElement);
+      });
+
+      expect(playMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText('Pause voice message')).toBeDefined();
+    });
+
+    it('syncs Play button back to Play when mobile OS pauses active audio externally', async () => {
+      const remoteMsg: Message = {
+        id: 'msg_os_pause_1',
+        userId: 'user_remote',
+        username: 'Alice',
+        type: 'audio',
+        url: 'https://res.cloudinary.com/pulse/video/upload/v1/voice-os-pause.mp3',
+        duration: 30,
+        isUploading: false,
+        timestamp: new Date().toISOString(),
+      };
+
+      const { container } = render(
+        <AudioMessagePlayer msg={remoteMsg} sender="other" isSelectModeActive={false} />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Play voice message'));
+      });
+      expect(screen.getByLabelText('Pause voice message')).toBeDefined();
+
+      const audioElement = container.querySelector('audio')!;
+      await act(async () => {
+        fireEvent.pause(audioElement);
+      });
+
+      expect(screen.getByLabelText('Play voice message')).toBeDefined();
+    });
+
+    it('offloads idle remote audio src when scrolled off-screen and re-attaches when returning near viewport without marking error', async () => {
+      const originalIO = globalThis.IntersectionObserver;
+      let capturedCallback: IntersectionObserverCallback | null = null;
+      let observedTarget: Element | null = null;
+
+      globalThis.IntersectionObserver = class {
+        constructor(cb: IntersectionObserverCallback) {
+          capturedCallback = cb;
+        }
+        observe(el: Element) {
+          observedTarget = el;
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof IntersectionObserver;
+
+      try {
+        const { __resetViewportObserverForTests } = await import('./utils/viewportObserver');
+        __resetViewportObserverForTests();
+
+        const remoteUrl = 'https://res.cloudinary.com/pulse/video/upload/v1/offscreen-voice.webm';
+        const remoteMsg: Message = {
+          id: 'msg_offscreen_audio',
+          userId: 'user_remote',
+          username: 'Alice',
+          type: 'audio',
+          url: remoteUrl,
+          duration: 19,
+          isUploading: false,
+          timestamp: new Date().toISOString(),
+        };
+
+        const { container } = render(
+          <AudioMessagePlayer msg={remoteMsg} sender="other" isSelectModeActive={false} />
+        );
+
+        const audioElement = container.querySelector('audio')!;
+        expect(audioElement.getAttribute('src')).toBe(remoteUrl);
+        expect(capturedCallback).not.toBeNull();
+        expect(observedTarget).not.toBeNull();
+
+        // Scroll far off-screen while idle
+        await act(async () => {
+          capturedCallback!(
+            [{ target: observedTarget!, isIntersecting: false } as IntersectionObserverEntry],
+            {} as IntersectionObserver
+          );
+        });
+
+        expect(audioElement.getAttribute('src')).toBeNull();
+        expect(audioElement.getAttribute('preload')).toBe('none');
+        expect(screen.queryByText('Unavailable')).toBeNull();
+
+        // Scroll back near viewport -> audio src re-attaches seamlessly
+        await act(async () => {
+          capturedCallback!(
+            [{ target: observedTarget!, isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver
+          );
+        });
+
+        expect(audioElement.getAttribute('src')).toBe(remoteUrl);
+        expect(audioElement.getAttribute('preload')).toBe('metadata');
+      } finally {
+        const { __resetViewportObserverForTests } = await import('./utils/viewportObserver');
+        __resetViewportObserverForTests();
+        globalThis.IntersectionObserver = originalIO;
+      }
     });
   });
 

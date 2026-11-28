@@ -44,7 +44,7 @@ export interface MediaGalleryModalProps {
   onInitiateDelete?: (message: Message) => void;
 }
 
-export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = ({
+export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
   isOpen,
   items,
   initialIndex = 0,
@@ -903,4 +903,4 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = ({
       )}
     </MediaGalleryOverlay>
   );
-};
+});

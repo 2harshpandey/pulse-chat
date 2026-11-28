@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { LinkPreviewData } from './types';
 import {
   LinkPreviewCard, LinkPreviewImageWrapper, LinkPreviewImage, LinkPreviewBody, LinkPreviewSiteName,
   LinkPreviewTitle, LinkPreviewDesc,
 } from './ChatStyledComponents';
 import { getRootDomain, isDomainOrSubdomain, isAmazonHost, getHostnameFromUrl, getStoredValue } from './utils';
+import { observeViewportVisibility } from './utils/viewportObserver';
 
 import {
   linkPreviewCache,
@@ -13,8 +14,9 @@ import {
 } from './linkPreviewState';
 import { safeHref } from './utils/urlLinkUtils';
 
-export const LinkPreviewSkeleton = ({ sender }: { sender: 'me' | 'other' }) => (
+export const LinkPreviewSkeleton = React.forwardRef<HTMLDivElement, { sender: 'me' | 'other' }>(({ sender }, ref) => (
   <LinkPreviewCard
+    ref={ref as any}
     $sender={sender}
     as="div"
     style={{ opacity: 0.6, pointerEvents: 'none' }}
@@ -26,11 +28,16 @@ export const LinkPreviewSkeleton = ({ sender }: { sender: 'me' | 'other' }) => (
       <div style={{ height: '12px', width: '60%', background: sender === 'me' ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.08)', borderRadius: '3px' }} />
     </LinkPreviewBody>
   </LinkPreviewCard>
-);
+));
 
 export const LinkPreview: React.FC<{ url: string; sender: 'me' | 'other'; roomId?: string }> = React.memo(({ url, sender, roomId }) => {
   const activeRoomId = roomId || getStoredValue('pulseRoomId') || getStoredValue('pulse_room_id') || 'me';
   const cacheKey = `${activeRoomId}:${url}`;
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  const [hasEnteredViewport, setHasEnteredViewport] = useState<boolean>(
+    () => linkPreviewCache.has(cacheKey) || typeof IntersectionObserver === 'undefined'
+  );
 
   const [data, setData] = useState<LinkPreviewData | null | undefined>(
     () => {
@@ -42,9 +49,21 @@ export const LinkPreview: React.FC<{ url: string; sender: 'me' | 'other'; roomId
   const [candidateIdx, setCandidateIdx] = useState(0);
 
   useEffect(() => {
+    if (linkPreviewCache.has(cacheKey) || hasEnteredViewport) return;
+    return observeViewportVisibility(cardRef.current, (isVisible) => {
+      if (isVisible) {
+        setHasEnteredViewport(true);
+      }
+    });
+  }, [cacheKey, hasEnteredViewport]);
+
+  useEffect(() => {
     setCandidateIdx(0);
     if (linkPreviewCache.has(cacheKey)) {
       setData(linkPreviewCache.get(cacheKey) ?? getLinkPreviewFallback(url));
+      return;
+    }
+    if (!hasEnteredViewport) {
       return;
     }
     let cancelled = false;
@@ -53,7 +72,7 @@ export const LinkPreview: React.FC<{ url: string; sender: 'me' | 'other'; roomId
       if (!cancelled) setData(result ?? getLinkPreviewFallback(url));
     })();
     return () => { cancelled = true; };
-  }, [url, cacheKey, activeRoomId]);
+  }, [url, cacheKey, activeRoomId, hasEnteredViewport]);
 
   const rootDomain = data ? getRootDomain(data.hostname) : '';
   const host = data ? data.hostname.replace(/^www\./i, '').toLowerCase() : '';
@@ -108,12 +127,13 @@ export const LinkPreview: React.FC<{ url: string; sender: 'me' | 'other'; roomId
     return Array.from(new Set(list));
   }, [data?.image, data?.favicon, host, rootDomain, isSpecialMediaPreview]);
 
-  if (!data) return <LinkPreviewSkeleton sender={sender} />;
+  if (!data) return <LinkPreviewSkeleton ref={cardRef as React.Ref<HTMLDivElement>} sender={sender} />;
 
   const currentSrc = candidateIdx < candidates.length ? candidates[candidateIdx] : '';
 
   return (
     <LinkPreviewCard
+      ref={cardRef as React.Ref<HTMLAnchorElement>}
       $sender={sender}
       href={safeHref(url)}
       target="_blank"
@@ -125,6 +145,8 @@ export const LinkPreview: React.FC<{ url: string; sender: 'me' | 'other'; roomId
           <LinkPreviewImage
             src={currentSrc}
             alt=""
+            loading="lazy"
+            decoding="async"
             style={{
               objectFit: 'contain',
               padding: isSpecialMediaPreview ? '4px' : '14px',

@@ -510,7 +510,7 @@ describe('Album Download Manager and Quoted Message Locating', () => {
     });
 
     it('renders AlbumDownloadToast, CopiedToast, and SearchNotFoundToast with max-content width and responsive padding', () => {
-      const { container } = render(
+      render(
         <div>
           <AlbumDownloadToast $visible={true} data-testid="real-album-toast">
             <span>Image copied to clipboard</span>

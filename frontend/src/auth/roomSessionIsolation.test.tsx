@@ -1,4 +1,4 @@
-import React from 'react';
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -128,5 +128,43 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
     // Explicit logout of /me removes /me token -> getStoredRoomProfile('me') becomes null
     removeSessionToken('me');
     expect(getStoredRoomProfile('me')).toBeNull();
+  });
+
+  it('preserves pending sessionStorage authError (e.g. admin force_logout) on Auth login form across StrictMode & room metadata load', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/rooms/dev_lounge/meta')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ id: 'dev_lounge', name: 'Dev Lounge', requiresPassword: true }),
+        } as Response);
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        json: async () => ({ error: 'Not found' }),
+      } as Response);
+    });
+
+    sessionStorage.setItem('authError', 'You have been logged out by an administrator.');
+
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <UserProvider>
+            <MemoryRouter initialEntries={['/room/dev_lounge']}>
+              <Routes>
+                <Route path="/room/:roomId" element={<Chat />} />
+              </Routes>
+            </MemoryRouter>
+          </UserProvider>
+        </ThemeProvider>
+      </StrictMode>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('You have been logged out by an administrator.')).toBeDefined();
+    });
+    expect(sessionStorage.getItem('authError')).toBeNull();
   });
 });

@@ -8,6 +8,8 @@ interface UseChatDraftsProps {
   userProfile: UserProfile | null | undefined;
   inputMessage: string;
   setInputMessage: React.Dispatch<React.SetStateAction<string>>;
+  subscribeInputMessage?: (listener: () => void) => () => void;
+  getInputMessageSnapshot?: () => string;
 }
 
 export function useChatDrafts({
@@ -16,12 +18,14 @@ export function useChatDrafts({
   userProfile,
   inputMessage,
   setInputMessage,
+  subscribeInputMessage,
+  getInputMessageSnapshot,
 }: UseChatDraftsProps) {
   const currentRoomRef = useRef<string | undefined>(roomId);
   const loadedRoomRef = useRef<string | undefined>(undefined);
   const skipNextFlushRef = useRef<boolean>(false);
-  const inputMessageRef = useRef<string>(inputMessage);
-  inputMessageRef.current = inputMessage;
+  const inputMessageRef = useRef<string>(getInputMessageSnapshot ? getInputMessageSnapshot() : inputMessage);
+  inputMessageRef.current = getInputMessageSnapshot ? getInputMessageSnapshot() : inputMessage;
 
   // Flush pending draft for previous room immediately upon room or user transition
   useEffect(() => {
@@ -75,15 +79,36 @@ export function useChatDrafts({
   // Debounced auto-save draft to localStorage (guarded against stale cross-room writes)
   useEffect(() => {
     if (!userProfile || loadedRoomRef.current !== roomId) return;
-    const timer = setTimeout(() => {
-      try {
-        const draftKey = getInputDraftKey(userId, roomId);
-        if (inputMessage) localStorage.setItem(draftKey, inputMessage);
-        else localStorage.removeItem(draftKey);
-      } catch (_) {}
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [inputMessage, userId, roomId, userProfile]);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleSave = (valueToSave: string) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        try {
+          const draftKey = getInputDraftKey(userId, roomId);
+          if (valueToSave) localStorage.setItem(draftKey, valueToSave);
+          else localStorage.removeItem(draftKey);
+        } catch (_) {}
+      }, 400);
+    };
+
+    if (subscribeInputMessage) {
+      const unsubscribe = subscribeInputMessage(() => {
+        const nextVal = getInputMessageSnapshot ? getInputMessageSnapshot() : inputMessageRef.current;
+        inputMessageRef.current = nextVal;
+        scheduleSave(nextVal);
+      });
+      return () => {
+        unsubscribe();
+        if (timer) clearTimeout(timer);
+      };
+    }
+
+    scheduleSave(inputMessage);
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [inputMessage, userId, roomId, userProfile, subscribeInputMessage, getInputMessageSnapshot]);
 
   const clearDraftOnLogout = () => {
     skipNextFlushRef.current = true;

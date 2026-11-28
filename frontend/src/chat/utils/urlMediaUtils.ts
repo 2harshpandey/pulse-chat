@@ -216,6 +216,24 @@ export const getMediaGatePreviewUrl = (mediaType: 'image' | 'video', mediaUrl?: 
   return '';
 };
 
+/**
+ * Returns a single static frame URL for an animated GIF (Cloudinary or Giphy)
+ * so off-screen GIFs release multi-frame decoded bitmap buffers while preserving aspect ratio.
+ */
+export const getGifStillPreviewUrl = (mediaUrl?: string): string => {
+  const safeUrl = sanitizeMediaUrl(mediaUrl);
+  if (!safeUrl) return '';
+  const cloudStill = withCloudinaryTransform(safeUrl, 'f_jpg,pg_1,q_auto');
+  if (cloudStill) return cloudStill;
+  if (isGiphyUrl(safeUrl)) {
+    return safeUrl
+      .replace(/\/giphy\.gif(\?.*)?$/i, '/200w_s.gif$1')
+      .replace(/\/200\.gif(\?.*)?$/i, '/200w_s.gif$1')
+      .replace(/\/200w\.gif(\?.*)?$/i, '/200w_s.gif$1');
+  }
+  return '';
+};
+
 export const formatMediaSize = (bytes?: number): string => {
   const numericBytes = typeof bytes === 'number' ? bytes : Number(bytes);
   if (!Number.isFinite(numericBytes) || numericBytes <= 0) return '';
@@ -252,7 +270,17 @@ export const getFileContainerLabel = (name?: string, fileUrl?: string): string =
   return extensionMatch ? extensionMatch[1].toUpperCase() : 'FILE';
 };
 
+const MAX_CONTENT_LENGTH_CACHE_ENTRIES = 500;
 export const inferredContentLengthByUrlCache = new Map<string, number>();
+
+export const setInferredContentLengthCache = (url: string, size: number): void => {
+  if (!url || !Number.isFinite(size) || size <= 0) return;
+  if (!inferredContentLengthByUrlCache.has(url) && inferredContentLengthByUrlCache.size >= MAX_CONTENT_LENGTH_CACHE_ENTRIES) {
+    const oldestKey = inferredContentLengthByUrlCache.keys().next().value;
+    if (oldestKey) inferredContentLengthByUrlCache.delete(oldestKey);
+  }
+  inferredContentLengthByUrlCache.set(url, size);
+};
 
 const _blobUrlCache = new WeakMap<File, string>();
 

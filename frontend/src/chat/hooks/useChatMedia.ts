@@ -104,6 +104,7 @@ interface UseChatMediaProps {
   isLoggedIn: boolean;
   isDesktopInteraction: boolean;
   inputMessage: string;
+  inputMessageRef?: React.MutableRefObject<string>;
   setInputMessage: React.Dispatch<React.SetStateAction<string>>;
   resetInputLayerHeight: () => void;
   ws: React.MutableRefObject<WebSocket | null>;
@@ -123,6 +124,7 @@ export function useChatMedia({
   isLoggedIn,
   isDesktopInteraction,
   inputMessage,
+  inputMessageRef,
   setInputMessage,
   resetInputLayerHeight,
   ws,
@@ -182,6 +184,8 @@ export function useChatMedia({
   const isMountedRef = useRef(true);
   const activeScopeRef = useRef(`${userId}:${roomId}`);
   activeScopeRef.current = `${userId}:${roomId}`;
+  const messagesRef = useRef<Message[]>(messages);
+  messagesRef.current = messages;
   const preUploadByFileRef = useRef<WeakMap<File, PreUploadRecord>>(new WeakMap());
   const activePreUploadsRef = useRef<Set<PreUploadRecord>>(new Set());
 
@@ -340,7 +344,7 @@ export function useChatMedia({
         return;
       }
 
-      const carriedCaption = inputMessage;
+      const carriedCaption = inputMessageRef ? inputMessageRef.current : inputMessage;
       setPreMediaDraft(carriedCaption);
 
       setStagedFiles(compressedFiles);
@@ -354,7 +358,7 @@ export function useChatMedia({
       setShowFilePreview(true);
       gifPicker.setStagedGif(null);
     },
-    [inputMessage, resetInputLayerHeight, setInputMessage, userId, roomId, gifPicker, showFilePreview, stagedFiles.length, startPreUploadForFile]
+    [inputMessage, inputMessageRef, resetInputLayerHeight, setInputMessage, userId, roomId, gifPicker, showFilePreview, stagedFiles.length, startPreUploadForFile]
   );
 
   const closeFilePreviewAndRestoreDraft = useCallback(() => {
@@ -700,7 +704,7 @@ export function useChatMedia({
 
   const handleResumeUpload = useCallback(
     (messageId: string) => {
-      const targetMessage = messages.find((m) => m.id === messageId);
+      const targetMessage = messagesRef.current.find((m) => m.id === messageId);
       const activity: PresenceActivity =
         targetMessage?.type === 'audio'
           ? 'sending_audio'
@@ -749,7 +753,25 @@ export function useChatMedia({
           stopSendingActivity?.();
         });
     },
-    [apiBase, messages, roomId, safeSend, setMessages, startSendingActivity, stopSendingActivity, userId, ws]
+    [apiBase, roomId, safeSend, setMessages, startSendingActivity, stopSendingActivity, userId, ws]
+  );
+
+  const openLightbox = useCallback(
+    (url: string, canonicalUrl?: string) => {
+      const match = messagesRef.current.find(
+        (m) =>
+          (m.url && sanitizeMediaUrl(m.url) === sanitizeMediaUrl(url)) ||
+          (m.url && canonicalUrl && sanitizeMediaUrl(m.url) === sanitizeMediaUrl(canonicalUrl)) ||
+          m.id === canonicalUrl ||
+          m.id === url
+      );
+      if (match) {
+        lightbox.openMediaGallery([match], 0);
+      } else {
+        lightbox.openLightbox(url, canonicalUrl);
+      }
+    },
+    [lightbox]
   );
 
   const handleCancelUpload = useCallback((messageId: string) => {
@@ -846,20 +868,7 @@ export function useChatMedia({
     canZoomOutLightbox: lightbox.canZoomOutLightbox,
     lightboxFrameRef: lightbox.lightboxFrameRef,
     lightboxImageRef: lightbox.lightboxImageRef,
-    openLightbox: (url: string, canonicalUrl?: string) => {
-      const match = messages.find(
-        (m) =>
-          (m.url && sanitizeMediaUrl(m.url) === sanitizeMediaUrl(url)) ||
-          (m.url && canonicalUrl && sanitizeMediaUrl(m.url) === sanitizeMediaUrl(canonicalUrl)) ||
-          m.id === canonicalUrl ||
-          m.id === url
-      );
-      if (match) {
-        lightbox.openMediaGallery([match], 0);
-      } else {
-        lightbox.openLightbox(url, canonicalUrl);
-      }
-    },
+    openLightbox,
     closeLightbox: lightbox.closeLightbox,
     handleLightboxZoomIn: lightbox.handleLightboxZoomIn,
     handleLightboxZoomOut: lightbox.handleLightboxZoomOut,

@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react';
+import { LazyEmojiPicker } from './chat/components/LazyEmojiPicker';
 import { useParams, useLocation } from 'react-router-dom';
 import Auth from './Auth';
 import { UserContext } from './UserContext';
@@ -77,12 +77,11 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             return { position: 'absolute' as const, top: `${top}px`, left: `${left}px`, zIndex: 21 };
           })()}
         >
-          <EmojiPicker
+          <LazyEmojiPicker
             onEmojiClick={c.composer.handleEmojiClick}
             autoFocusSearch={false}
-            theme={c.isDark ? Theme.DARK : Theme.LIGHT}
-            emojiStyle={EmojiStyle.NATIVE}
-            lazyLoadEmojis={false}
+            isDark={c.isDark}
+            lazyLoadEmojis={true}
           />
         </div>
       )}

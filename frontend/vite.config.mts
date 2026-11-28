@@ -110,9 +110,6 @@ export default defineConfig(({ mode }) => {
             if (moduleId.includes('emoji-picker-react')) {
               return 'emoji-vendor';
             }
-            if (moduleId.includes('react-virtuoso')) {
-              return 'virtuoso-vendor';
-            }
             if (moduleId.includes('@use-gesture/react')) {
               return 'gesture-vendor';
             }

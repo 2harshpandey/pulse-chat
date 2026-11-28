@@ -151,7 +151,6 @@ export const SideMediaGallery: React.FC<SideMediaGalleryProps> = ({
   currentUserId,
   openMediaGallery,
   openLightbox,
-  loadedMediaMessageSet,
   loadedMediaSrcById,
   onShowToast,
 }) => {

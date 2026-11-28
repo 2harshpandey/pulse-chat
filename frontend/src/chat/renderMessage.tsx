@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Message } from './types';
 import { isAudioMedia, isVideoMedia, isImageMedia } from '../shared/mediaTypes';
 import {
-  sanitizeMediaUrl, getMediaGatePreviewUrl,
+  sanitizeMediaUrl, getMediaGatePreviewUrl, getGifStillPreviewUrl,
   formatMediaSize, getFileContainerLabel,
   downloadFile, getDisplayFilename,
-  isNonTouchDevice, isPhotoOrGif, isGifMessage,
+  isNonTouchDevice, isPhotoOrGif, isGifMessage, isGiphyUrl,
+  observeViewportVisibility,
   preserveKeyboardFocus, nonTouchTabIndex,
 } from './utils';
 import {
@@ -42,6 +43,170 @@ export {
   renderTextWithLinks,
   detectFirstUrl,
 };
+
+interface ChatImageMediaProps {
+  msg: Message;
+  resolvedMediaUrl: string;
+  displayFilename: string;
+  shouldGateMedia: boolean;
+  gatePreviewUrl: string;
+  isMediaLoadInProgress: boolean;
+  clampedLoadProgress: number;
+  mediaSizeLabel: string;
+  canDownload: boolean;
+  isDownloadInProgress: boolean;
+  clampedDownloadProgress: number;
+  transferInfo?: TransferInfo;
+  isSelectModeActive: boolean;
+  onMediaLoad?: () => void;
+  onMediaError?: (messageId: string, url?: string) => void;
+  onMediaPointerDown?: () => void;
+  onLoadMediaPointerDown: () => void;
+  onLoadMediaClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  openLightbox: (url: string, canonicalUrl?: string) => void;
+  onResumeUpload?: (messageId: string) => void;
+  onCancelUpload?: (messageId: string) => void;
+  triggerDownload: (filename: string) => void;
+  sender: 'me' | 'other';
+}
+
+const ChatImageMedia: React.FC<ChatImageMediaProps> = React.memo(({
+  msg,
+  resolvedMediaUrl,
+  displayFilename,
+  shouldGateMedia,
+  gatePreviewUrl,
+  isMediaLoadInProgress,
+  clampedLoadProgress,
+  mediaSizeLabel,
+  canDownload,
+  isDownloadInProgress,
+  clampedDownloadProgress,
+  transferInfo,
+  isSelectModeActive,
+  onMediaLoad,
+  onMediaError,
+  onMediaPointerDown,
+  onLoadMediaPointerDown,
+  onLoadMediaClick,
+  openLightbox,
+  onResumeUpload,
+  onCancelUpload,
+  triggerDownload,
+  sender,
+}) => {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const lockedHeightRef = useRef<number>(0);
+  const [isNearViewport, setIsNearViewport] = useState(true);
+  const [staticStillFailed, setStaticStillFailed] = useState(false);
+
+  const isAnimatedGif = !shouldGateMedia && !msg.isUploading && (isGifMessage(msg) || isGiphyUrl(msg.url));
+  const staticStillUrl = isAnimatedGif && !staticStillFailed ? getGifStillPreviewUrl(msg.url || resolvedMediaUrl) : '';
+
+  useEffect(() => {
+    if (!isAnimatedGif || !staticStillUrl) return;
+    return observeViewportVisibility(wrapperRef.current, (visible) => {
+      if (!visible && wrapperRef.current) {
+        const h = wrapperRef.current.offsetHeight;
+        if (h > 0) lockedHeightRef.current = h;
+      }
+      setIsNearViewport(visible);
+    });
+  }, [isAnimatedGif, staticStillUrl]);
+
+  const activeImgSrc = (!isNearViewport && staticStillUrl)
+    ? staticStillUrl
+    : sanitizeMediaUrl(resolvedMediaUrl);
+
+  return (
+    <MediaContent>
+      <MediaImageWrapper
+        ref={wrapperRef}
+        style={!isNearViewport && lockedHeightRef.current > 0 ? { minHeight: `${lockedHeightRef.current}px` } : undefined}
+      >
+        {msg.url && shouldGateMedia ? (
+          <MediaTapToLoadOverlay
+            isVideo={false}
+            gatePreviewUrl={gatePreviewUrl}
+            isLoading={isMediaLoadInProgress}
+            progress={clampedLoadProgress}
+            mediaSizeLabel={mediaSizeLabel}
+            onPointerDown={onLoadMediaPointerDown}
+            onClick={onLoadMediaClick}
+          />
+        ) : msg.url ? (
+          <>
+            <img
+              loading="lazy"
+              decoding="async"
+              onLoad={onMediaLoad}
+              onError={(e) => {
+                if (!isNearViewport && staticStillUrl) {
+                  setStaticStillFailed(true);
+                  return;
+                }
+                const fallback = sanitizeMediaUrl(msg.url);
+                const img = e.currentTarget;
+                if (fallback && img.src !== fallback) {
+                  img.src = fallback;
+                }
+                onMediaError?.(msg.id, msg.url);
+              }}
+              src={activeImgSrc}
+              alt={displayFilename}
+              onClick={() => { if (isSelectModeActive) return; const u = sanitizeMediaUrl(resolvedMediaUrl); if (u) openLightbox(u, msg.url); }}
+              onPointerDown={(e) => { preserveKeyboardFocus(e); onMediaPointerDown?.(); }}
+              onMouseDown={preserveKeyboardFocus}
+              onDoubleClick={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
+            />
+            {msg.isUploading && (
+              <MediaUploadProgressOverlay
+                messageId={msg.id}
+                transferInfo={transferInfo}
+                onResumeUpload={onResumeUpload}
+                onCancelUpload={onCancelUpload}
+              />
+            )}
+          </>
+        ) : null}
+        {msg.url && !shouldGateMedia && canDownload && (
+          <MediaDownloadActionOverlay
+            isDownloadInProgress={isDownloadInProgress}
+            downloadProgress={clampedDownloadProgress}
+            isPaused={transferInfo?.type === 'download' && transferInfo?.state === 'paused'}
+            idleTitle="Download"
+            idleAriaLabel="Download image"
+            style={{
+              position: 'absolute',
+              top: '6px',
+              left: '6px',
+              zIndex: 3,
+            }}
+            onTrigger={() => triggerDownload(displayFilename || 'image')}
+          />
+        )}
+        {msg.url && !shouldGateMedia && isNonTouchDevice() && isPhotoOrGif(msg) && (
+          <MediaCopyButton
+            url={msg.url}
+            isGif={isGifMessage(msg)}
+            style={{
+              position: 'absolute',
+              top: '6px',
+              left: '46px',
+              zIndex: 3,
+            }}
+          />
+        )}
+      </MediaImageWrapper>
+      {msg.text && (
+        <div style={{ width: 0, minWidth: '100%' }}>
+          <MessageText style={{ paddingTop: '0.5rem' }}>{renderTextWithLinks(msg.text, sender)}</MessageText>
+        </div>
+      )}
+    </MediaContent>
+  );
+});
 
 
 
@@ -106,83 +271,31 @@ export const renderMessageContent = (
 
   if (isImage) {
     return (
-      <MediaContent>
-        <MediaImageWrapper>
-          {msg.url && shouldGateMedia ? (
-            <MediaTapToLoadOverlay
-              isVideo={false}
-              gatePreviewUrl={gatePreviewUrl}
-              isLoading={isMediaLoadInProgress}
-              progress={clampedLoadProgress}
-              mediaSizeLabel={mediaSizeLabel}
-              onPointerDown={handleLoadMediaPointerDown}
-              onClick={handleLoadMediaClick}
-            />
-          ) : msg.url ? (
-            <>
-              <img
-                onLoad={onMediaLoad}
-                onError={(e) => {
-                  const fallback = sanitizeMediaUrl(msg.url);
-                  const img = e.currentTarget;
-                  if (fallback && img.src !== fallback) {
-                    img.src = fallback;
-                  }
-                  onMediaError?.(msg.id, msg.url);
-                }}
-                src={sanitizeMediaUrl(resolvedMediaUrl)}
-                alt={displayFilename}
-                onClick={() => { if (isSelectModeActive) return; const u = sanitizeMediaUrl(resolvedMediaUrl); if (u) openLightbox(u, msg.url); }}
-                onPointerDown={(e) => { preserveKeyboardFocus(e); onMediaPointerDown?.(); }}
-                onMouseDown={preserveKeyboardFocus}
-                onDoubleClick={(e) => e.preventDefault()}
-                onContextMenu={(e) => e.preventDefault()}
-              />
-              {msg.isUploading && (
-                <MediaUploadProgressOverlay
-                  messageId={msg.id}
-                  transferInfo={transferInfo}
-                  onResumeUpload={onResumeUpload}
-                  onCancelUpload={onCancelUpload}
-                />
-              )}
-            </>
-          ) : null}
-          {msg.url && !shouldGateMedia && canDownload && (
-            <MediaDownloadActionOverlay
-              isDownloadInProgress={isDownloadInProgress}
-              downloadProgress={clampedDownloadProgress}
-              isPaused={transferInfo?.type === 'download' && transferInfo?.state === 'paused'}
-              idleTitle="Download"
-              idleAriaLabel="Download image"
-              style={{
-                position: 'absolute',
-                top: '6px',
-                left: '6px',
-                zIndex: 3,
-              }}
-              onTrigger={() => triggerDownload(displayFilename || 'image')}
-            />
-          )}
-          {msg.url && !shouldGateMedia && isNonTouchDevice() && isPhotoOrGif(msg) && (
-            <MediaCopyButton
-              url={msg.url}
-              isGif={isGifMessage(msg)}
-              style={{
-                position: 'absolute',
-                top: '6px',
-                left: '46px',
-                zIndex: 3,
-              }}
-            />
-          )}
-        </MediaImageWrapper>
-        {msg.text && (
-          <div style={{ width: 0, minWidth: '100%' }}>
-            <MessageText style={{ paddingTop: '0.5rem' }}>{renderTextWithLinks(msg.text, sender)}</MessageText>
-          </div>
-        )}
-      </MediaContent>
+      <ChatImageMedia
+        msg={msg}
+        resolvedMediaUrl={resolvedMediaUrl}
+        displayFilename={displayFilename}
+        shouldGateMedia={shouldGateMedia}
+        gatePreviewUrl={gatePreviewUrl}
+        isMediaLoadInProgress={isMediaLoadInProgress}
+        clampedLoadProgress={clampedLoadProgress}
+        mediaSizeLabel={mediaSizeLabel}
+        canDownload={canDownload}
+        isDownloadInProgress={isDownloadInProgress}
+        clampedDownloadProgress={clampedDownloadProgress}
+        transferInfo={transferInfo}
+        isSelectModeActive={isSelectModeActive}
+        onMediaLoad={onMediaLoad}
+        onMediaError={onMediaError}
+        onMediaPointerDown={onMediaPointerDown}
+        onLoadMediaPointerDown={handleLoadMediaPointerDown}
+        onLoadMediaClick={handleLoadMediaClick}
+        openLightbox={openLightbox}
+        onResumeUpload={onResumeUpload}
+        onCancelUpload={onCancelUpload}
+        triggerDownload={triggerDownload}
+        sender={sender}
+      />
     );
   }
 

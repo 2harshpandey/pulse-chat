@@ -22,3 +22,4 @@ export * from './utils/clipboardUtils';
 export * from './utils/messageHelpers';
 export * from './utils/downloadUtils';
 export * from './utils/keyboardPreservation';
+export * from './utils/viewportObserver';

@@ -1,7 +1,7 @@
 import styled, { css, keyframes } from 'styled-components';
 import {
-  fadeIn, fadeInScale, fastPopIn, fastSlideUp, slideIn, subtleSlideUp, shimmerOverlay, speakerPulse, speakerWave,
-  inputFocusGlow, sendPulse, staggerFadeIn, reactionPickerSlideIn,
+  fastPopIn, fastSlideUp, slideIn, subtleSlideUp, shimmerOverlay, speakerPulse, speakerWave,
+  inputFocusGlow, sendPulse, staggerFadeIn,
   quoteJumpHighlight, pulseBorderAnim, floatAnim, selectModeSlideUp,
   recordingBlink, recordingBarSlideIn, micButtonPop
 } from './chat.animations';
@@ -395,8 +395,6 @@ export const MessageRow = styled.div<{ $sender: string; $isSelected?: boolean; $
   transition: none;
   user-select: none;
   touch-action: pan-y; /* Allow vertical scrolling, while manually handling horizontal drag */
-  transform: translateZ(0);
-  will-change: transform;
   z-index: ${props => props.$isActiveDeleteMenu ? 40 : 'auto'};
   /* Fixed padding prevents layout thrashing during scroll when Virtuoso recycles rows.
      The variable padding-top based on grouping was causing 4px shifts as rows were recycled,

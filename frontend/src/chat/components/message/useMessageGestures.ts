@@ -66,13 +66,18 @@ export function useMessageGestures({
       swipeTransitionResetTimerRef.current = null;
     }
 
-    messageRowRef.current.style.transform = 'translateX(0px)';
+    messageRowRef.current.style.transform = animate ? 'translateX(0px)' : '';
     messageRowRef.current.style.transition = animate ? 'transform 0.2s ease-out' : 'none';
+    if (!animate) {
+      messageRowRef.current.style.willChange = 'auto';
+    }
 
     if (animate) {
       swipeTransitionResetTimerRef.current = window.setTimeout(() => {
         if (!messageRowRef.current) return;
         messageRowRef.current.style.transition = 'none';
+        messageRowRef.current.style.transform = '';
+        messageRowRef.current.style.willChange = 'auto';
         swipeTransitionResetTimerRef.current = null;
       }, 220);
     }
@@ -215,6 +220,7 @@ export function useMessageGestures({
         return;
       }
       swipeOffsetRef.current = newX;
+      messageRowRef.current.style.willChange = 'transform';
       messageRowRef.current.style.transform = `translateX(${newX}px)`;
       messageRowRef.current.style.transition = 'none';
     },

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SPEEDS } from './constants';
 import { sanitizeMediaUrl, isNonTouchDevice, preserveKeyboardFocus } from './utils';
+import { observeViewportVisibility, observeStrictViewportVisibility } from './utils/viewportObserver';
 import { sendClientDiagnostic } from './telemetry';
 import {
   VideoPlayerWrapper, CVPContainer, CVPControls, CVPTimelineWrapper, CVPTimelineTrack,
@@ -52,7 +53,7 @@ const SpinnerSvg = () => (
   </svg>
 );
 
-export const VideoPlayer = ({
+export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   src,
   fallbackUrl,
   onPointerDown,
@@ -63,7 +64,7 @@ export const VideoPlayer = ({
   autoPlay = false,
   isGalleryMode = false,
   timestamp,
-}: VideoPlayerProps) => {
+}) => {
   const containerRef = useRef<HTMLDivElement>(null!);
   const videoRef = useRef<HTMLVideoElement>(null!);
   const timelineWrapperRef = useRef<HTMLDivElement>(null!);
@@ -119,6 +120,9 @@ export const VideoPlayer = ({
   const isVolumeDraggingRef = useRef(false);
   const pendingPlayRef = useRef(false);
   const isMountedRef = useRef(true);
+  const [isNearViewport, setIsNearViewport] = useState(true);
+  const [isOffscreenUnloaded, setIsOffscreenUnloaded] = useState(false);
+  const isOffscreenUnloadedRef = useRef(false);
   const effectiveSrcRef = useRef(effectiveSrc);
   effectiveSrcRef.current = effectiveSrc;
 
@@ -280,6 +284,7 @@ export const VideoPlayer = ({
       }
     };
     const onLoadedMetadata = () => {
+      if (isOffscreenUnloadedRef.current || !video.getAttribute('src')) return;
       durationRef.current = video.duration;
       setDuration(video.duration);
       setHasError(false);
@@ -420,6 +425,7 @@ export const VideoPlayer = ({
     };
 
     const onError = () => {
+      if (isOffscreenUnloadedRef.current || !video.getAttribute('src')) return;
       const currentSrc = video.src || effectiveSrcRef.current || '';
       sendClientDiagnostic('video_error', {
         src: sanitizeMediaUrl(currentSrc),
@@ -498,32 +504,63 @@ export const VideoPlayer = ({
 
   // Auto-pause video when scrolled off-screen (unless in PiP mode or gallery modal)
   useEffect(() => {
-    if (isGalleryMode || typeof IntersectionObserver === 'undefined') return;
+    if (isGalleryMode) return;
+    const video = videoRef.current;
+    const target = containerRef.current || video;
+    if (!video || !target) return;
+
+    return observeStrictViewportVisibility(target, (isVisible) => {
+      if (!isVisible && document.pictureInPictureElement !== video && !video.paused) {
+        video.pause();
+      }
+    });
+  }, [isGalleryMode]);
+
+  // Track near-viewport visibility (~650px margin) so off-screen paused videos release decoder memory
+  useEffect(() => {
+    if (isGalleryMode) {
+      setIsNearViewport(true);
+      return;
+    }
+    const target = containerRef.current || videoRef.current;
+    if (!target) return;
+    return observeViewportVisibility(target, (isNear) => {
+      setIsNearViewport(isNear);
+    });
+  }, [isGalleryMode]);
+
+  const shouldUnloadOffscreen =
+    !isGalleryMode &&
+    !isNearViewport &&
+    !isPlaying &&
+    !isBuffering &&
+    !isFullscreen &&
+    !isUploading &&
+    !isRetrying;
+
+  useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    const isPiP = typeof document !== 'undefined' && document.pictureInPictureElement === video;
+    if (shouldUnloadOffscreen && !isPiP) {
+      if (video.currentTime > 0.3 && !video.ended) {
+        pendingResumeTimeRef.current = video.currentTime;
+      }
+      isOffscreenUnloadedRef.current = true;
+      setIsOffscreenUnloaded(true);
+      return;
+    }
+    isOffscreenUnloadedRef.current = false;
+    setIsOffscreenUnloaded(false);
+  }, [shouldUnloadOffscreen]);
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) {
-          // Check if the video is currently the picture-in-picture element
-          if (document.pictureInPictureElement !== video) {
-            if (!video.paused) {
-              video.pause();
-            }
-          }
-        }
-      });
-    }, {
-      threshold: 0,
-    });
-
-    observer.observe(video);
-
-    return () => {
-      observer.unobserve(video);
-      observer.disconnect();
-    };
-  }, [isGalleryMode]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isOffscreenUnloaded) return;
+    if (!video.hasAttribute('src')) {
+      video.load();
+    }
+  }, [isOffscreenUnloaded]);
 
   // Handle autoPlay on mount or src change
   useEffect(() => {
@@ -555,6 +592,15 @@ export const VideoPlayer = ({
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v || isRetrying) return;
+    if (isOffscreenUnloadedRef.current) {
+      isOffscreenUnloadedRef.current = false;
+      setIsNearViewport(true);
+      setIsOffscreenUnloaded(false);
+      setHasError(false);
+      setIsBuffering(true);
+      pendingPlayRef.current = true;
+      return;
+    }
     // If the video is in an error state or has no data, reload and auto-play when ready
     if (hasError || v.readyState === 0) {
       setHasError(false);
@@ -968,10 +1014,10 @@ export const VideoPlayer = ({
       >
         <video
           ref={videoRef}
-          src={sanitizeMediaUrl(effectiveSrc)}
-          preload="metadata"
+          src={isOffscreenUnloaded ? undefined : sanitizeMediaUrl(effectiveSrc)}
+          preload={isOffscreenUnloaded ? 'none' : 'metadata'}
           playsInline
-          onLoadedData={onLoadedData}
+          onLoadedData={isOffscreenUnloaded ? undefined : onLoadedData}
           style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
         />
 
@@ -1260,4 +1306,4 @@ export const VideoPlayer = ({
       </CVPContainer>
     </VideoPlayerWrapper>
   );
-};
+});

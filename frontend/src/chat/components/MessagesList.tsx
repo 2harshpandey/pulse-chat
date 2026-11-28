@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import type { Message } from '../types';
 import { SystemMessage } from '../Chat.styles';
 import { MessageItem } from '../MessageItem';
@@ -6,6 +6,8 @@ import { MediaGroupItem } from './message';
 
 import { isGiphyUrl, setAudioDurationCache, getQuotedPreviewThumbUrl, normalizeMessageId } from '../utils';
 import { isAudioMedia, PHOTO_ONLY_URL_RE, VIDEO_URL_RE } from '../../shared/mediaTypes';
+
+const NOOP_OPEN_MEDIA_GALLERY = () => {};
 
 export const isMediaMessage = (m: Message): boolean => {
   if (m.isDeleted) return false;
@@ -296,6 +298,35 @@ export const MessagesList = React.memo(function MessagesList({
     return map;
   }, [groupedItems]);
 
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const messageIdToGroupAlbumRef = useRef(messageIdToGroupAlbum);
+  messageIdToGroupAlbumRef.current = messageIdToGroupAlbum;
+  const selectedMessageIdsRef = useRef(selectedMessageIds);
+  selectedMessageIdsRef.current = selectedMessageIds;
+
+  const handleToggleSelectGroup = React.useCallback(
+    (primaryOrMemberId: string) => {
+      const album = messageIdToGroupAlbumRef.current.get(primaryOrMemberId);
+      if (!album) {
+        handleToggleSelectMessage(primaryOrMemberId);
+        return;
+      }
+      const selectedSet = selectedMessageIdsRef.current;
+      const isAnySelected = album.groupMessages.some((m) => selectedSet.has(m.id));
+      if (isAnySelected) {
+        album.groupMessages.forEach((m) => {
+          if (selectedSet.has(m.id)) handleToggleSelectMessage(m.id);
+        });
+      } else {
+        album.groupMessages.forEach((m) => {
+          if (!selectedSet.has(m.id)) handleToggleSelectMessage(m.id);
+        });
+      }
+    },
+    [handleToggleSelectMessage]
+  );
+
   const handleOpenQuotedMedia = React.useCallback(
     (targetId: string, replyingTo?: any, customMessages?: Message[]): boolean => {
       if (!openMediaGallery) return false;
@@ -322,10 +353,11 @@ export const MessagesList = React.memo(function MessagesList({
       }
 
       // 2. Otherwise check existing memoized map
+      const albumMap = messageIdToGroupAlbumRef.current;
       const albumData =
-        (targetId && messageIdToGroupAlbum.get(targetId)) ||
-        (replyingTo?.id && messageIdToGroupAlbum.get(replyingTo.id)) ||
-        (replyingTo?._id && messageIdToGroupAlbum.get(replyingTo._id));
+        (targetId && albumMap.get(targetId)) ||
+        (replyingTo?.id && albumMap.get(replyingTo.id)) ||
+        (replyingTo?._id && albumMap.get(replyingTo._id));
 
       if (albumData) {
         openMediaGallery(albumData.groupMessages, albumData.initialIndex, { autoPlayVideo: false });
@@ -333,7 +365,7 @@ export const MessagesList = React.memo(function MessagesList({
       }
 
       // 3. Fallback: check current messages list
-      const fallbackAlbum = findGroupAlbumForMessage(messages, targetId, replyingTo);
+      const fallbackAlbum = findGroupAlbumForMessage(messagesRef.current, targetId, replyingTo);
       if (fallbackAlbum) {
         openMediaGallery(fallbackAlbum.groupMessages, fallbackAlbum.initialIndex, { autoPlayVideo: false });
         return true;
@@ -341,7 +373,7 @@ export const MessagesList = React.memo(function MessagesList({
 
       return false;
     },
-    [openMediaGallery, messageIdToGroupAlbum, messages]
+    [openMediaGallery]
   );
 
   React.useEffect(() => {
@@ -499,7 +531,7 @@ export const MessagesList = React.memo(function MessagesList({
                 handleSetReply={handleSetReply}
                 handleReact={handleReact}
                 openDeleteMenu={handleOpenDeleteMenu}
-                openMediaGallery={openMediaGallery || ((_items, _idx) => {})}
+                openMediaGallery={openMediaGallery || NOOP_OPEN_MEDIA_GALLERY}
                 loadedMediaSrcById={loadedMediaSrcById}
                 loadedMediaMessageSet={loadedMediaMessageSet}
                 onRequestMediaLoad={onRequestMediaLoad}
@@ -508,17 +540,7 @@ export const MessagesList = React.memo(function MessagesList({
                 scrollToMessage={scrollToMessage}
                 isSelectModeActive={isSelectModeActive}
                 isSelected={isGroupSelected}
-                handleToggleSelectMessage={(_id) => {
-                  if (isGroupSelected) {
-                    item.messages.forEach((m) => {
-                      if (selectedMessageIds.has(m.id)) handleToggleSelectMessage(m.id);
-                    });
-                  } else {
-                    item.messages.forEach((m) => {
-                      if (!selectedMessageIds.has(m.id)) handleToggleSelectMessage(m.id);
-                    });
-                  }
-                }}
+                handleToggleSelectMessage={handleToggleSelectGroup}
                 setActiveDeleteMenu={setActiveDeleteMenu}
                 activeDeleteMenu={activeDeleteMenu}
                 deleteMenuRef={deleteMenuRef}

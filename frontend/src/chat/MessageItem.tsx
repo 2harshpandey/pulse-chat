@@ -6,12 +6,14 @@ import {
   getMessageElementId, getQuotedPreviewThumbUrl,
   sanitizeMediaUrl,
   inferredContentLengthByUrlCache,
+  setInferredContentLengthCache,
   buildDownloadProxyUrl, normalizeMessageId,
   downloadFile,
   canEditMessage,
   getSessionToken,
   getStoredValue,
 } from './utils';
+import { observeViewportVisibility } from './utils/viewportObserver';
 import {
   MessageRow, MessageBubble, Username, FooterContainer, Timestamp,
   SelectCheckboxContainer, Checkbox,
@@ -94,6 +96,9 @@ export const MessageItem = React.memo(({
     const safeUrl = sanitizeMediaUrl(msg.url);
     return safeUrl ? inferredContentLengthByUrlCache.get(safeUrl) : undefined;
   });
+  const [hasEnteredSizeViewport, setHasEnteredSizeViewport] = useState<boolean>(
+    () => typeof IntersectionObserver === 'undefined'
+  );
 
   const messageWithResolvedSize = useMemo<Message>(() => {
     if (typeof resolvedContentSize !== 'number' || resolvedContentSize <= 0 || msg.size === resolvedContentSize) {
@@ -106,7 +111,7 @@ export const MessageItem = React.memo(({
     if (typeof msg.size === 'number' && msg.size > 0) {
       setResolvedContentSize(msg.size);
       const safeUrl = sanitizeMediaUrl(msg.url);
-      if (safeUrl) inferredContentLengthByUrlCache.set(safeUrl, msg.size);
+      if (safeUrl) setInferredContentLengthCache(safeUrl, msg.size);
       return;
     }
 
@@ -119,10 +124,24 @@ export const MessageItem = React.memo(({
     setResolvedContentSize(inferredContentLengthByUrlCache.get(safeUrl));
   }, [msg.id, msg.size, msg.url]);
 
+  const needsSizeProbe =
+    !(typeof msg.size === 'number' && msg.size > 0) &&
+    Boolean(msg.url) &&
+    (msg.type === 'image' || msg.type === 'video' || msg.type === 'file');
+
   useEffect(() => {
-    if (typeof msg.size === 'number' && msg.size > 0) return;
-    if (!msg.url) return;
-    if (msg.type !== 'image' && msg.type !== 'video' && msg.type !== 'file') return;
+    if (!needsSizeProbe || hasEnteredSizeViewport) return;
+    const safeUrl = sanitizeMediaUrl(msg.url);
+    if (!safeUrl || inferredContentLengthByUrlCache.has(safeUrl)) return;
+    return observeViewportVisibility(messageRowRef.current, (isVisible) => {
+      if (isVisible) {
+        setHasEnteredSizeViewport(true);
+      }
+    });
+  }, [needsSizeProbe, hasEnteredSizeViewport, msg.url]);
+
+  useEffect(() => {
+    if (!needsSizeProbe || !hasEnteredSizeViewport) return;
 
     const safeUrl = sanitizeMediaUrl(msg.url);
     if (!safeUrl) return;
@@ -150,14 +169,14 @@ export const MessageItem = React.memo(({
       const contentLengthHeader = response.headers.get('content-length');
       const parsedLength = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : NaN;
       if (!Number.isFinite(parsedLength) || parsedLength <= 0) return;
-      inferredContentLengthByUrlCache.set(safeUrl, parsedLength);
+      setInferredContentLengthCache(safeUrl, parsedLength);
       setResolvedContentSize(parsedLength);
     }).catch(() => {
       // Ignore metadata failures: UI can still function without explicit size.
     });
 
     return () => abortController.abort();
-  }, [msg.id, msg.originalName, msg.size, msg.type, msg.url]);
+  }, [needsSizeProbe, hasEnteredSizeViewport, msg.id, msg.originalName, msg.url]);
 
   // Keep menuPos in sync: clear it whenever this row's menu is closed from outside.
   useEffect(() => {

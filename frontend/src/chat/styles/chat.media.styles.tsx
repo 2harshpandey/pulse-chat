@@ -6,8 +6,6 @@ import {
   fadeIn,
   fadeInScale,
   fastPopIn,
-  reactionPillPop,
-  lightboxControlReveal,
   replySlideIn
 } from './chat.animations';
 

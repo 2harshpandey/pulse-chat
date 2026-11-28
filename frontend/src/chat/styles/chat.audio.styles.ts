@@ -7,6 +7,11 @@ const audioShake = keyframes`
   40%, 80% { transform: translateX(4px); }
 `;
 
+const audioBufferSpin = keyframes`
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+`;
+
 export const PlayerContainer = styled.div<{ $sender: 'me' | 'other' }>`
   display: flex;
   flex-direction: column;
@@ -80,6 +85,7 @@ export const AudioCaptionContainer = styled.div<{ $sender: 'me' | 'other' }>`
 export const PlayPauseButton = styled.button<{
   $sender: 'me' | 'other';
   $isPlaying: boolean;
+  $isBuffering?: boolean;
   $hasError?: boolean;
   $isShaking?: boolean;
 }>`
@@ -143,7 +149,11 @@ export const PlayPauseButton = styled.button<{
   svg {
     width: 20px;
     height: 20px;
-    margin-left: ${p => p.$isPlaying || p.$hasError ? '0' : '2px'};
+    margin-left: ${p => p.$isPlaying || p.$hasError || p.$isBuffering ? '0' : '2px'};
+  }
+
+  svg.audio-spinner {
+    animation: ${audioBufferSpin} 0.75s linear infinite;
   }
 `;
 

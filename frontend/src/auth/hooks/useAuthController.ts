@@ -25,11 +25,8 @@ export const useAuthController = ({
   const [password, setPassword] = useState(routerState?.password || '');
   const [showPw, setShowPw] = useState(false);
   const [username, setUsername] = useState(() => routerState?.username || localStorage.getItem(`pulseUsername_${roomId}`) || '');
-  const [error, setError] = useState(() => {
-    const pending = sessionStorage.getItem('authError');
-    if (pending) { sessionStorage.removeItem('authError'); return pending; }
-    return '';
-  });
+  const [error, setError] = useState(() => sessionStorage.getItem('authError') || '');
+  const prevRoomContextRef = useRef<{ roomId: string; tempToken?: string | null } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [usernameFocused, setUsernameFocused] = useState(false);
   const [isTempLink, setIsTempLink] = useState(!!tempToken);
@@ -51,7 +48,20 @@ export const useAuthController = ({
   useEffect(() => {
     setRoomName('');
     setRoomDescription('');
-    setError('');
+    const prevContext = prevRoomContextRef.current;
+    const isRoomContextChange =
+      prevContext !== null &&
+      (prevContext.roomId.toLowerCase() !== (roomId || '').toLowerCase() ||
+        (prevContext.tempToken || '') !== (tempToken || ''));
+    prevRoomContextRef.current = { roomId, tempToken };
+
+    const pendingAuthError = sessionStorage.getItem('authError');
+    if (pendingAuthError) {
+      sessionStorage.removeItem('authError');
+      setError(pendingAuthError);
+    } else if (isRoomContextChange) {
+      setError('');
+    }
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token') || tempToken;
     const lowerRoom = (roomId || '').toLowerCase();

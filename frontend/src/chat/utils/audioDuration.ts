@@ -1,5 +1,6 @@
 // --- Audio Duration Cache, Subscriptions & Metadata Probing ---
 
+const MAX_AUDIO_DURATION_CACHE = 1000;
 export const audioDurationCache = new Map<string, number>();
 
 type AudioDurationSubscriber = (key: string, duration: number) => void;
@@ -8,6 +9,10 @@ const audioDurationSubscribers = new Set<AudioDurationSubscriber>();
 export const setAudioDurationCache = (key: string | null | undefined, duration: number | null | undefined): void => {
   if (!key || typeof duration !== 'number' || isNaN(duration) || !isFinite(duration) || duration <= 0) return;
   const rounded = Math.round(duration * 10) / 10;
+  if (!audioDurationCache.has(key) && audioDurationCache.size >= MAX_AUDIO_DURATION_CACHE) {
+    const oldest = audioDurationCache.keys().next().value;
+    if (oldest) audioDurationCache.delete(oldest);
+  }
   audioDurationCache.set(key, rounded);
   audioDurationSubscribers.forEach((sub) => {
     try {
@@ -22,6 +27,37 @@ export const subscribeAudioDuration = (subscriber: AudioDurationSubscriber): (()
   audioDurationSubscribers.add(subscriber);
   return () => {
     audioDurationSubscribers.delete(subscriber);
+  };
+};
+
+// --- Tracked Revoked Blob URLs Registry ---
+// Ensures audio/media players never retain or attempt to play revoked object URLs
+// after delayed background cleanup fires (e.g. 60s after upload completion).
+const MAX_REVOKED_BLOB_HISTORY = 500;
+const revokedBlobUrls = new Set<string>();
+const blobRevokeSubscribers = new Set<(blobUrl: string) => void>();
+
+export const isBlobUrlRevoked = (url: string | null | undefined): boolean =>
+  Boolean(url && revokedBlobUrls.has(url));
+
+export const markBlobUrlRevoked = (blobUrl: string | null | undefined): void => {
+  if (!blobUrl || !blobUrl.startsWith('blob:')) return;
+  if (revokedBlobUrls.size >= MAX_REVOKED_BLOB_HISTORY) {
+    const oldest = revokedBlobUrls.values().next().value;
+    if (oldest) revokedBlobUrls.delete(oldest);
+  }
+  revokedBlobUrls.add(blobUrl);
+  blobRevokeSubscribers.forEach((sub) => {
+    try {
+      sub(blobUrl);
+    } catch {}
+  });
+};
+
+export const subscribeBlobUrlRevoked = (subscriber: (blobUrl: string) => void): (() => void) => {
+  blobRevokeSubscribers.add(subscriber);
+  return () => {
+    blobRevokeSubscribers.delete(subscriber);
   };
 };
 

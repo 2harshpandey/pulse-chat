@@ -26,6 +26,8 @@ import {
   useTabUnreadIndicator,
 } from './';
 
+const EMPTY_SELECTED_MESSAGE_IDS = new Set<string>();
+
 export interface UseChatControllerProps {
   isMe?: boolean;
   isTempLink?: boolean;
@@ -47,11 +49,22 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
   const fullEmojiPickerRef = useRef<HTMLDivElement>(null!);
   const initialTopMostItemIndexRef = useRef<number | null>(null);
 
-  const [inputMessage, setInputMessage] = useState('');
-  const inputMessageRef = useRef(inputMessage);
-  useEffect(() => {
-    inputMessageRef.current = inputMessage;
-  }, [inputMessage]);
+  const inputMessageRef = useRef('');
+  const inputListenersRef = useRef<Set<() => void>>(new Set());
+  const subscribeInputMessage = useCallback((listener: () => void) => {
+    inputListenersRef.current.add(listener);
+    return () => {
+      inputListenersRef.current.delete(listener);
+    };
+  }, []);
+  const getInputMessageSnapshot = useCallback(() => inputMessageRef.current, []);
+  const setInputMessage: React.Dispatch<React.SetStateAction<string>> = useCallback((action) => {
+    const prev = inputMessageRef.current;
+    const next = typeof action === 'function' ? action(prev) : action;
+    if (next === prev) return;
+    inputMessageRef.current = next;
+    inputListenersRef.current.forEach((listener) => listener());
+  }, []);
 
   const [isBrowserOnline, setIsBrowserOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -237,7 +250,8 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
     roomId,
     isLoggedIn: Boolean(userContext?.profile),
     isDesktopInteraction: viewport.isDesktopInteraction,
-    inputMessage,
+    inputMessage: '',
+    inputMessageRef,
     setInputMessage,
     resetInputLayerHeight: viewport.resetInputLayerHeight,
     ws,
@@ -334,9 +348,11 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
 
   // Composer Hook
   const composer = useChatComposer({
-    inputMessage,
+    inputMessage: '',
     setInputMessage,
     inputMessageRef,
+    subscribeInputMessage,
+    getInputMessageSnapshot,
     userId: activeUserId,
     roomId,
     userProfile: userContext?.profile,
@@ -661,7 +677,10 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
     }
   }, [msgs.messages, msgs.previousScrollMetricsRef, msgs.scrollAnchorRef]);
 
-  const selectedMessageIds = useMemo(() => new Set(selection.selectedMessages), [selection.selectedMessages]);
+  const selectedMessageIds = useMemo(
+    () => (selection.isSelectModeActive ? new Set(selection.selectedMessages) : EMPTY_SELECTED_MESSAGE_IDS),
+    [selection.isSelectModeActive, selection.selectedMessages]
+  );
   const loadedMediaMessageSet = useMemo(() => new Set(media.loadedMediaMessageIds), [media.loadedMediaMessageIds]);
 
   const selectedMessage =
@@ -793,7 +812,10 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
     messageInputRef,
     inputOverlayRef,
     fullEmojiPickerRef,
-    inputMessage,
+    inputMessage: '',
+    inputMessageRef,
+    subscribeInputMessage,
+    getInputMessageSnapshot,
     setInputMessage,
     ws,
     overlayGuardPushed,

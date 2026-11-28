@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, render, screen, fireEvent } from '@testing-library/react';
 import { useChatWebSocket } from './hooks/useChatWebSocket';

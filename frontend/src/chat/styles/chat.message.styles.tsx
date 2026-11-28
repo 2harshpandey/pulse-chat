@@ -3,7 +3,6 @@ import {
   fadeIn,
   fadeInScale,
   fastPopIn,
-  fastSlideUp,
   modalSlideUp,
   gifItemReveal,
   subtleSlideUp,
@@ -11,13 +10,6 @@ import {
   bounce,
   slideIn,
   replySlideIn,
-  reactionPickerSlideIn,
-  staggerFadeIn,
-  emojiPopTap,
-  reactionsModalFadeIn,
-  reactionsContentSlideUp,
-  userRowFadeIn,
-  reactionBounceIn,
   countBump,
   soundwaveBar,
   activityIconPulse
@@ -1023,7 +1015,15 @@ export const DeleteDialogOverlay = styled.div`
   justify-content: center;
   padding: 1rem;
   z-index: 10000;
+  contain: layout style paint;
+  transform: translateZ(0);
   animation: ${fadeIn} 0.1s ease-out forwards;
+
+  @media (hover: none), (pointer: coarse) {
+    /* Paint the backdrop immediately on touch GPUs so it does not compete with
+       card entrance or re-blend fullscreen media layers frame-by-frame. */
+    animation: none;
+  }
 
   @media (hover: hover) and (pointer: fine) {
     background: rgba(2, 6, 23, 0.58);
@@ -1053,13 +1053,23 @@ export const DeleteDialogCard = styled.div`
   flex-direction: column;
   text-align: left;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);
+  backface-visibility: hidden;
+  contain: layout style;
   animation: ${fastPopIn} 0.11s cubic-bezier(0.2, 0, 0, 1) forwards;
   will-change: transform, opacity;
+
+  @media (hover: none), (pointer: coarse) {
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  }
 
   [data-theme='dark'] & {
     background: #111827;
     border-color: rgba(255, 255, 255, 0.09);
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+
+    @media (hover: none), (pointer: coarse) {
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,17 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import type { Message } from '../../types';
-import { sanitizeMediaUrl, formatMediaSize, audioDurationCache, setAudioDurationCache, isCloudinaryUrl, preserveKeyboardFocus, nonTouchTabIndex } from '../../utils';
+import {
+  sanitizeMediaUrl,
+  formatMediaSize,
+  audioDurationCache,
+  setAudioDurationCache,
+  isCloudinaryUrl,
+  isBlobUrlRevoked,
+  subscribeBlobUrlRevoked,
+  observeViewportVisibility,
+  preserveKeyboardFocus,
+  nonTouchTabIndex,
+} from '../../utils';
 import { renderTextWithLinks } from '../../utils/urlLinkUtils';
 import { MessageText } from '../../ChatStyledComponents';
 import { sendClientDiagnostic } from '../../telemetry';
@@ -89,45 +100,54 @@ export interface AudioMessagePlayerProps {
   isSelectModeActive?: boolean;
 }
 
-export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
+export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = React.memo(({
   msg,
   sender = 'other',
   isSelectModeActive = false,
 }) => {
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const waveformRef = useRef<HTMLDivElement | null>(null);
+  const [isNearViewport, setIsNearViewport] = useState(true);
+  const hadAttachedSrcRef = useRef(false);
+
+  useEffect(() => {
+    return observeViewportVisibility(playerContainerRef.current, (visible) => {
+      setIsNearViewport(visible);
+    });
+  }, []);
 
   const coordinatorId = (msg as any).clientTempId || msg.id;
   const isSelf = sender === 'me';
-  const hasLocalBlob = isSelf && Boolean(
-    (msg.url && msg.url.startsWith('blob:')) ||
-    (msg.isUploading && (msg as any).localBlobUrl)
-  );
+  const rawBlobCandidate =
+    isSelf && msg.url && msg.url.startsWith('blob:')
+      ? msg.url
+      : isSelf && msg.isUploading && (msg as any).localBlobUrl
+        ? ((msg as any).localBlobUrl as string)
+        : null;
+  const usableBlobCandidate = rawBlobCandidate && !isBlobUrlRevoked(rawBlobCandidate) ? rawBlobCandidate : null;
 
-  // Retain the local blob URL (if available) strictly for the sender during upload
+  // Retain the local blob URL (if available and unrevoked) strictly for the sender during upload
   // Transitioning to remote Cloudinary message never aborts playback for the sender,
   // but remote clients must never receive or attempt to load client-local blob URLs.
-  const localBlobUrlRef = useRef<string | null>(
-    hasLocalBlob ? ((msg.url && msg.url.startsWith('blob:')) ? msg.url : ((msg as any).localBlobUrl || null)) : null
-  );
+  const localBlobUrlRef = useRef<string | null>(usableBlobCandidate);
 
-  if (hasLocalBlob && !localBlobUrlRef.current) {
-    if (msg.url && msg.url.startsWith('blob:')) {
-      localBlobUrlRef.current = msg.url;
-    } else if ((msg as any).localBlobUrl) {
-      localBlobUrlRef.current = (msg as any).localBlobUrl;
-    }
+  if (usableBlobCandidate && !localBlobUrlRef.current) {
+    localBlobUrlRef.current = usableBlobCandidate;
   }
 
-  if (!isSelf && localBlobUrlRef.current) {
+  if ((!isSelf || (localBlobUrlRef.current && isBlobUrlRevoked(localBlobUrlRef.current))) && localBlobUrlRef.current) {
     localBlobUrlRef.current = null;
   }
 
   const [hasFallbackToMp3, setHasFallbackToMp3] = useState(false);
-  const [hasRevokedLocalBlob, setHasRevokedLocalBlob] = useState(false);
+  const hasFallbackToMp3Ref = useRef(false);
+  const [hasRevokedLocalBlob, setHasRevokedLocalBlob] = useState(() =>
+    Boolean(rawBlobCandidate && isBlobUrlRevoked(rawBlobCandidate))
+  );
 
   const activeSrc = useMemo(() => {
-    if (isSelf && !hasRevokedLocalBlob && localBlobUrlRef.current) {
+    if (isSelf && !hasRevokedLocalBlob && localBlobUrlRef.current && !isBlobUrlRevoked(localBlobUrlRef.current)) {
       return localBlobUrlRef.current;
     }
     const cleanUrl = sanitizeMediaUrl(msg.url || '');
@@ -138,12 +158,49 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
   }, [isSelf, msg.url, hasFallbackToMp3, hasRevokedLocalBlob]);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const isPlayingRef = useRef(isPlaying);
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
+  const playAttemptIdRef = useRef(0);
+  const pendingAutoPlayRef = useRef(false);
+  const pendingMp3AutoPlayRef = useRef(false);
+  const mp3HandledSyncRef = useRef(false);
+  const deferredBlobRevokeRef = useRef(false);
+  const abortRetryCleanupRef = useRef<(() => void) | null>(null);
+  const seekEndCleanupRef = useRef<(() => void) | null>(null);
+  const speedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [currentTime, setCurrentTime] = useState(0);
+
+  // Release native OS media decoder & network buffer when scrolled far off-screen and idle.
+  // Never unload while playing, buffering, paused mid-track (currentTime > 0), or using a live blob.
+  const isKeepingBlob = Boolean(
+    isSelf && !hasRevokedLocalBlob && localBlobUrlRef.current && !isBlobUrlRevoked(localBlobUrlRef.current)
+  );
+  const shouldAttachAudioSrc = Boolean(
+    activeSrc && (isNearViewport || isPlaying || isBuffering || currentTime > 0 || isKeepingBlob)
+  );
+  const shouldAttachAudioSrcRef = useRef(shouldAttachAudioSrc);
+  shouldAttachAudioSrcRef.current = shouldAttachAudioSrc;
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (shouldAttachAudioSrc) {
+      hadAttachedSrcRef.current = true;
+      return;
+    }
+    if (hadAttachedSrcRef.current) {
+      hadAttachedSrcRef.current = false;
+      try {
+        audio.removeAttribute('src');
+        audio.load();
+      } catch {}
+    }
+  }, [shouldAttachAudioSrc]);
   const [audioDuration, setAudioDuration] = useState<number>(() => {
     if (msg.duration && msg.duration > 0) return msg.duration;
     if (msg.id && audioDurationCache.has(msg.id)) return audioDurationCache.get(msg.id)!;
@@ -167,9 +224,34 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
   }, []);
 
   useEffect(() => {
-    setHasLoadError(false);
+    hasFallbackToMp3Ref.current = false;
     setHasFallbackToMp3(false);
   }, [msg.url]);
+
+  useEffect(() => {
+    setHasLoadError(false);
+    return () => {
+      if (seekEndCleanupRef.current) {
+        seekEndCleanupRef.current();
+        seekEndCleanupRef.current = null;
+      }
+    };
+  }, [activeSrc]);
+
+  // React cleanly when background blob revocation fires after upload finishes.
+  // If idle, swap immediately from revoked blob: URL to Cloudinary URL before user clicks play;
+  // if actively playing, defer the swap until playback pauses/ends so audio never stutters mid-playback.
+  useEffect(() => {
+    return subscribeBlobUrlRevoked((revokedUrl) => {
+      if (localBlobUrlRef.current !== revokedUrl) return;
+      if (isPlayingRef.current || pendingAutoPlayRef.current) {
+        deferredBlobRevokeRef.current = true;
+        return;
+      }
+      localBlobUrlRef.current = null;
+      setHasRevokedLocalBlob(true);
+    });
+  }, []);
 
   useEffect(() => {
     if (msg.duration && msg.duration > 0) {
@@ -201,10 +283,23 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
 
   // Handle global coordinator pause
   const handleCoordinatorPause = useCallback(() => {
+    playAttemptIdRef.current += 1;
+    pendingAutoPlayRef.current = false;
+    pendingMp3AutoPlayRef.current = false;
+    if (abortRetryCleanupRef.current) {
+      abortRetryCleanupRef.current();
+      abortRetryCleanupRef.current = null;
+    }
     if (audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
+      try { audioRef.current.pause(); } catch {}
     }
     setIsPlaying(false);
+    setIsBuffering(false);
+    if (deferredBlobRevokeRef.current) {
+      deferredBlobRevokeRef.current = false;
+      localBlobUrlRef.current = null;
+      setHasRevokedLocalBlob(true);
+    }
   }, []);
 
   // Sync duration when loaded
@@ -219,33 +314,48 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
       if (msg.id) setAudioDurationCache(msg.id, audio.duration);
       if (coordinatorId) setAudioDurationCache(coordinatorId, audio.duration);
       if (msg.url) setAudioDurationCache(msg.url, audio.duration);
-      if (audio.paused && !isPlayingRef.current && audio.currentTime !== 0) {
+      if (audio.paused && !isPlayingRef.current && !pendingAutoPlayRef.current && audio.currentTime !== 0) {
         audio.currentTime = 0;
         setCurrentTime(0);
       }
-    } else if (audio.duration === Infinity && (!msg.duration || msg.duration <= 0)) {
+    } else if (
+      audio.duration === Infinity &&
+      (!msg.duration || msg.duration <= 0) &&
+      !isPlayingRef.current &&
+      !pendingAutoPlayRef.current
+    ) {
       // Chromium WebM duration fix: seek to end then reset, only if duration wasn't already provided
+      if (seekEndCleanupRef.current) {
+        seekEndCleanupRef.current();
+      }
       const onSeekEnd = () => {
         audio.removeEventListener('timeupdate', onSeekEnd);
+        audio.removeEventListener('seeked', onSeekEnd);
+        seekEndCleanupRef.current = null;
         if (audio.duration && isFinite(audio.duration)) {
           setAudioDuration(audio.duration);
           if (msg.id) setAudioDurationCache(msg.id, audio.duration);
           if (coordinatorId) setAudioDurationCache(coordinatorId, audio.duration);
           if (msg.url) setAudioDurationCache(msg.url, audio.duration);
         }
-        if (audio.paused && !isPlayingRef.current) {
+        if (audio.paused && !isPlayingRef.current && !pendingAutoPlayRef.current) {
           audio.currentTime = 0;
           setCurrentTime(0);
         }
       };
+      seekEndCleanupRef.current = () => {
+        audio.removeEventListener('timeupdate', onSeekEnd);
+        audio.removeEventListener('seeked', onSeekEnd);
+      };
       audio.addEventListener('timeupdate', onSeekEnd);
-      audio.currentTime = 1e101;
+      audio.addEventListener('seeked', onSeekEnd);
+      try { audio.currentTime = 1e101; } catch {}
     } else if (msg.duration && msg.duration > 0) {
       setAudioDuration(msg.duration);
       if (msg.id) setAudioDurationCache(msg.id, msg.duration);
       if (coordinatorId) setAudioDurationCache(coordinatorId, msg.duration);
       if (msg.url) setAudioDurationCache(msg.url, msg.duration);
-      if (audio.paused && !isPlayingRef.current && audio.currentTime !== 0) {
+      if (audio.paused && !isPlayingRef.current && !pendingAutoPlayRef.current && audio.currentTime !== 0) {
         audio.currentTime = 0;
         setCurrentTime(0);
       }
@@ -274,6 +384,9 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
   };
 
   const handleEnded = () => {
+    playAttemptIdRef.current += 1;
+    pendingAutoPlayRef.current = false;
+    pendingMp3AutoPlayRef.current = false;
     const audio = audioRef.current;
     if (audio) {
       try {
@@ -282,42 +395,96 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
       } catch {}
     }
     setIsPlaying(false);
+    setIsBuffering(false);
     setCurrentTime(0);
     audioCoordinator.stop(coordinatorId);
+    if (deferredBlobRevokeRef.current) {
+      deferredBlobRevokeRef.current = false;
+      localBlobUrlRef.current = null;
+      setHasRevokedLocalBlob(true);
+    }
     sendClientDiagnostic('audio_ended', {
       messageId: msg.id,
       totalDuration: Math.round(audioDuration || 0),
     });
   };
 
-  const pendingMp3AutoPlayRef = useRef(false);
+  const handleNativePause = () => {
+    if (audioRef.current?.ended) return;
+    // Sync React UI if mobile OS / browser paused audio externally (lock screen, phone call, background tab)
+    if (!pendingAutoPlayRef.current) {
+      setIsPlaying(false);
+      setIsBuffering(false);
+      audioCoordinator.release(coordinatorId);
+      if (deferredBlobRevokeRef.current) {
+        deferredBlobRevokeRef.current = false;
+        localBlobUrlRef.current = null;
+        setHasRevokedLocalBlob(true);
+      }
+    }
+  };
 
   const handleAudioError = () => {
+    if (abortRetryCleanupRef.current) {
+      abortRetryCleanupRef.current();
+      abortRetryCleanupRef.current = null;
+    }
     sendClientDiagnostic('audio_error', {
       messageId: msg.id,
       url: msg.url,
       hasFallbackToMp3,
     });
-    if (msg.isUploading || !activeSrc) {
+    if (msg.isUploading || !activeSrc || !shouldAttachAudioSrcRef.current) {
       return;
     }
     if (localBlobUrlRef.current) {
+      const shouldResumePlay = pendingAutoPlayRef.current || isPlayingRef.current;
       localBlobUrlRef.current = null;
+      deferredBlobRevokeRef.current = false;
       setHasRevokedLocalBlob(true);
+      setHasLoadError(false);
       if (msg.url && !msg.url.startsWith('blob:') && audioRef.current) {
-        audioRef.current.src = sanitizeMediaUrl(msg.url);
-        try { audioRef.current.load(); } catch {}
-        return;
+        const remoteUrl = sanitizeMediaUrl(msg.url);
+        if (remoteUrl) {
+          audioRef.current.src = remoteUrl;
+          try { audioRef.current.load(); } catch {}
+          if (shouldResumePlay) {
+            const attemptId = playAttemptIdRef.current;
+            const playPromise = audioRef.current.play();
+            if (playPromise !== undefined) {
+              playPromise
+                .then(() => {
+                  if (playAttemptIdRef.current !== attemptId) return;
+                  pendingAutoPlayRef.current = false;
+                  setIsBuffering(false);
+                  setIsPlaying(true);
+                  setHasLoadError(false);
+                })
+                .catch((err) => {
+                  if (playAttemptIdRef.current !== attemptId) return;
+                  if (err?.name !== 'AbortError') {
+                    pendingAutoPlayRef.current = false;
+                    setIsBuffering(false);
+                    setIsPlaying(false);
+                  }
+                });
+            }
+          }
+          return;
+        }
       }
     }
     // If WebM playback failed (e.g. on iOS Safari / Apple devices), try MP3 version from Cloudinary
-    if (!hasFallbackToMp3 && msg.url && isCloudinaryUrl(msg.url) && /\.webm(\?|$)/i.test(msg.url)) {
-      if (isPlayingRef.current) {
+    if (!hasFallbackToMp3Ref.current && msg.url && isCloudinaryUrl(msg.url) && /\.webm(\?|$)/i.test(msg.url)) {
+      hasFallbackToMp3Ref.current = true;
+      if (isPlayingRef.current || pendingAutoPlayRef.current) {
         pendingMp3AutoPlayRef.current = true;
       }
       setHasFallbackToMp3(true);
       return;
     }
+    pendingAutoPlayRef.current = false;
+    setIsBuffering(false);
     setIsPlaying(false);
     setHasLoadError(true);
   };
@@ -325,12 +492,20 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
   // When MP3 fallback activates once, load and auto-play the MP3 source if user initiated playback
   useEffect(() => {
     if (hasFallbackToMp3 && audioRef.current) {
-      const shouldAutoPlay = pendingMp3AutoPlayRef.current || isPlayingRef.current;
+      if (mp3HandledSyncRef.current) {
+        mp3HandledSyncRef.current = false;
+        return;
+      }
+      const shouldAutoPlay = pendingMp3AutoPlayRef.current || isPlayingRef.current || pendingAutoPlayRef.current;
       pendingMp3AutoPlayRef.current = false;
+      const attemptId = playAttemptIdRef.current;
       try {
         audioRef.current.load();
         if (shouldAutoPlay) {
           audioRef.current.play().then(() => {
+            if (playAttemptIdRef.current !== attemptId) return;
+            pendingAutoPlayRef.current = false;
+            setIsBuffering(false);
             setIsPlaying(true);
             setHasLoadError(false);
             sendClientDiagnostic('audio_play', {
@@ -340,16 +515,23 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
               format: 'mp3_fallback',
             });
           }).catch((err) => {
+            if (playAttemptIdRef.current !== attemptId) return;
             if (err?.name === 'AbortError') {
+              pendingAutoPlayRef.current = false;
+              setIsBuffering(false);
               setIsPlaying(false);
               return;
             }
+            pendingAutoPlayRef.current = false;
+            setIsBuffering(false);
             setIsPlaying(false);
             setHasLoadError(true);
             triggerShake();
           });
         }
       } catch {
+        pendingAutoPlayRef.current = false;
+        setIsBuffering(false);
         setIsPlaying(false);
         setHasLoadError(true);
         triggerShake();
@@ -369,57 +551,183 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (isPlaying) {
+    if (isPlaying || isBuffering) {
+      playAttemptIdRef.current += 1;
+      pendingAutoPlayRef.current = false;
+      pendingMp3AutoPlayRef.current = false;
+      if (abortRetryCleanupRef.current) {
+        abortRetryCleanupRef.current();
+        abortRetryCleanupRef.current = null;
+      }
       audio.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
       audioCoordinator.stop(coordinatorId);
+      if (deferredBlobRevokeRef.current) {
+        deferredBlobRevokeRef.current = false;
+        localBlobUrlRef.current = null;
+        setHasRevokedLocalBlob(true);
+      }
       sendClientDiagnostic('audio_pause', {
         messageId: msg.id,
         currentTime: Math.round(currentTime),
         duration: Math.round(audioDuration || 0),
       });
     } else {
-      audioCoordinator.play(coordinatorId, handleCoordinatorPause);
+      if (abortRetryCleanupRef.current) {
+        abortRetryCleanupRef.current();
+        abortRetryCleanupRef.current = null;
+      }
 
-      if (audio.readyState === 0) {
+      // Synchronously recover before play() if the local blob URL was already revoked in the background.
+      // Doing this synchronously keeps the mobile browser's user-gesture token valid on the first tap.
+      if (localBlobUrlRef.current && isBlobUrlRevoked(localBlobUrlRef.current)) {
+        localBlobUrlRef.current = null;
+        deferredBlobRevokeRef.current = false;
+        setHasRevokedLocalBlob(true);
+        const remoteSrc = sanitizeMediaUrl(msg.url || '');
+        if (remoteSrc && !remoteSrc.startsWith('blob:')) {
+          audio.src = remoteSrc;
+          try { audio.load(); } catch {}
+        }
+      } else if (audio.error || (!shouldAttachAudioSrcRef.current && activeSrc)) {
+        // Recover cleanly when clearing a prior error OR if Play was tapped before IntersectionObserver ticked.
+        if (!shouldAttachAudioSrcRef.current && activeSrc) {
+          audio.src = activeSrc;
+        }
         try { audio.load(); } catch {}
       }
 
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsPlaying(true);
-            setHasLoadError(false);
-            sendClientDiagnostic('audio_play', {
-              messageId: msg.id,
-              currentTime: Math.round(audio.currentTime),
-              duration: Math.round(audioDuration || 0),
-            });
-          })
-          .catch((err) => {
-            if (err?.name === 'AbortError') {
-              setIsPlaying(false);
-              return;
-            }
-            console.warn('Audio playback error:', err);
-            if (!hasFallbackToMp3 && msg.url && isCloudinaryUrl(msg.url) && /\.webm(\?|$)/i.test(msg.url)) {
-              pendingMp3AutoPlayRef.current = true;
-              setHasFallbackToMp3(true);
-            } else if (!msg.isUploading && activeSrc) {
-              setHasLoadError(true);
-              triggerShake();
-            }
-            setIsPlaying(false);
-          });
-      } else {
-        setIsPlaying(true);
-        sendClientDiagnostic('audio_play', {
-          messageId: msg.id,
-          currentTime: Math.round(audio.currentTime),
-          duration: Math.round(audioDuration || 0),
-        });
+      audioCoordinator.play(coordinatorId, handleCoordinatorPause);
+      const attemptId = ++playAttemptIdRef.current;
+      pendingAutoPlayRef.current = true;
+
+      if (audio.readyState < 3 && (!activeSrc || !activeSrc.startsWith('blob:'))) {
+        setIsBuffering(true);
       }
+
+      const attemptPlay = (retriesLeft: number) => {
+        if (playAttemptIdRef.current !== attemptId || !audioRef.current) return;
+        let playPromise: Promise<void> | undefined;
+        try {
+          playPromise = audio.play();
+        } catch (syncErr: any) {
+          playPromise = Promise.reject(syncErr);
+        }
+
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              if (playAttemptIdRef.current !== attemptId) {
+                try { audio.pause(); } catch {}
+                return;
+              }
+              pendingAutoPlayRef.current = false;
+              setIsBuffering(false);
+              setIsPlaying(true);
+              setHasLoadError(false);
+              sendClientDiagnostic('audio_play', {
+                messageId: msg.id,
+                currentTime: Math.round(audio.currentTime),
+                duration: Math.round(audioDuration || 0),
+              });
+            })
+            .catch((err) => {
+              if (playAttemptIdRef.current !== attemptId) {
+                return;
+              }
+              if (err?.name === 'AbortError') {
+                // Retry automatically if AbortError happened during a cold source transition / metadata reset
+                if (retriesLeft > 0) {
+                  let settled = false;
+                  const cleanupWait = () => {
+                    audio.removeEventListener('canplay', onReady);
+                    audio.removeEventListener('loadedmetadata', onReady);
+                  };
+                  const runRetry = () => {
+                    if (settled || playAttemptIdRef.current !== attemptId) return;
+                    settled = true;
+                    cleanupWait();
+                    abortRetryCleanupRef.current = null;
+                    attemptPlay(retriesLeft - 1);
+                  };
+                  const timer = setTimeout(runRetry, 160);
+                  const onReady = () => {
+                    clearTimeout(timer);
+                    runRetry();
+                  };
+                  abortRetryCleanupRef.current = () => {
+                    settled = true;
+                    clearTimeout(timer);
+                    cleanupWait();
+                  };
+                  audio.addEventListener('canplay', onReady, { once: true });
+                  audio.addEventListener('loadedmetadata', onReady, { once: true });
+                  return;
+                }
+                pendingAutoPlayRef.current = false;
+                setIsBuffering(false);
+                setIsPlaying(false);
+                return;
+              }
+              console.warn('Audio playback error:', err);
+              if (localBlobUrlRef.current) {
+                localBlobUrlRef.current = null;
+                deferredBlobRevokeRef.current = false;
+                setHasRevokedLocalBlob(true);
+                const remoteSrc = sanitizeMediaUrl(msg.url || '');
+                if (remoteSrc && !remoteSrc.startsWith('blob:')) {
+                  audio.src = remoteSrc;
+                  try { audio.load(); } catch {}
+                  if (retriesLeft > 0) {
+                    attemptPlay(retriesLeft - 1);
+                    return;
+                  }
+                }
+              }
+              if (msg.url && isCloudinaryUrl(msg.url) && /\.webm(\?|$)/i.test(msg.url)) {
+                const mp3Url = sanitizeMediaUrl(msg.url).replace(/\.webm(\?|$)/i, '.mp3$1');
+                if (!hasFallbackToMp3Ref.current) {
+                  hasFallbackToMp3Ref.current = true;
+                  if (mp3Url && retriesLeft > 0) {
+                    mp3HandledSyncRef.current = true;
+                    audio.src = mp3Url;
+                    try { audio.load(); } catch {}
+                    setHasFallbackToMp3(true);
+                    attemptPlay(retriesLeft - 1);
+                    return;
+                  }
+                  pendingMp3AutoPlayRef.current = true;
+                  setHasFallbackToMp3(true);
+                  return;
+                }
+                // handleAudioError already flipped hasFallbackToMp3Ref synchronously in this frame
+                // and scheduled MP3 auto-play via pendingMp3AutoPlayRef; avoid prematurely failing here.
+                if (pendingMp3AutoPlayRef.current && activeSrc !== mp3Url) {
+                  return;
+                }
+              }
+              pendingAutoPlayRef.current = false;
+              setIsBuffering(false);
+              setIsPlaying(false);
+              if (!msg.isUploading && activeSrc) {
+                setHasLoadError(true);
+                triggerShake();
+              }
+            });
+        } else {
+          pendingAutoPlayRef.current = false;
+          setIsBuffering(false);
+          setIsPlaying(true);
+          sendClientDiagnostic('audio_play', {
+            messageId: msg.id,
+            currentTime: Math.round(audio.currentTime),
+            duration: Math.round(audioDuration || 0),
+          });
+        }
+      };
+
+      attemptPlay(2);
     }
   };
 
@@ -427,7 +735,11 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
     if (isSelectModeActive) return;
     e.stopPropagation();
     setIsSpeedBouncing(true);
-    setTimeout(() => setIsSpeedBouncing(false), 260);
+    if (speedTimerRef.current) clearTimeout(speedTimerRef.current);
+    speedTimerRef.current = setTimeout(() => {
+      setIsSpeedBouncing(false);
+      speedTimerRef.current = null;
+    }, 260);
     const speeds: (1 | 1.5 | 2)[] = [1, 1.5, 2];
     const currentIndex = speeds.indexOf(playbackSpeed);
     const nextSpeed = speeds[(currentIndex + 1) % speeds.length];
@@ -504,9 +816,24 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      playAttemptIdRef.current += 1;
+      pendingAutoPlayRef.current = false;
+      pendingMp3AutoPlayRef.current = false;
+      if (abortRetryCleanupRef.current) {
+        abortRetryCleanupRef.current();
+        abortRetryCleanupRef.current = null;
+      }
+      if (seekEndCleanupRef.current) {
+        seekEndCleanupRef.current();
+        seekEndCleanupRef.current = null;
+      }
       if (shakeTimerRef.current) {
         clearTimeout(shakeTimerRef.current);
         shakeTimerRef.current = null;
+      }
+      if (speedTimerRef.current) {
+        clearTimeout(speedTimerRef.current);
+        speedTimerRef.current = null;
       }
       if (pointerCleanupsRef.current) {
         pointerCleanupsRef.current();
@@ -529,13 +856,26 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
     : formatAudioDuration(effectiveTotal);
 
   return (
-    <PlayerContainer $sender={sender} data-sender={sender}>
+    <PlayerContainer ref={playerContainerRef} $sender={sender} data-sender={sender}>
       <audio
         ref={audioRef}
-        src={activeSrc}
-        preload={activeSrc && activeSrc.startsWith('blob:') ? 'auto' : 'metadata'}
+        src={shouldAttachAudioSrc ? activeSrc : undefined}
+        preload={shouldAttachAudioSrc ? (activeSrc && activeSrc.startsWith('blob:') ? 'auto' : 'metadata') : 'none'}
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
+        onPlaying={() => {
+          pendingAutoPlayRef.current = false;
+          setIsBuffering(false);
+          setIsPlaying(true);
+          setHasLoadError(false);
+        }}
+        onWaiting={() => {
+          if (isPlayingRef.current || pendingAutoPlayRef.current) {
+            setIsBuffering(true);
+          }
+        }}
+        onCanPlay={() => setIsBuffering(false)}
+        onPause={handleNativePause}
         onEnded={handleEnded}
         onError={handleAudioError}
       />
@@ -546,19 +886,25 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
           $sender={sender}
           data-sender={sender}
           $isPlaying={isPlaying}
+          $isBuffering={isBuffering}
           $hasError={hasLoadError}
           $isShaking={isShaking}
           onPointerDown={preserveKeyboardFocus}
           onMouseDown={preserveKeyboardFocus}
           onClick={togglePlayPause}
-          title={hasLoadError ? 'Audio unavailable on server' : (isPlaying ? 'Pause' : 'Play voice message')}
-          aria-label={hasLoadError ? 'Audio unavailable on server' : (isPlaying ? 'Pause voice message' : 'Play voice message')}
+          title={hasLoadError ? 'Audio unavailable on server' : (isPlaying || isBuffering ? 'Pause' : 'Play voice message')}
+          aria-label={hasLoadError ? 'Audio unavailable on server' : (isPlaying || isBuffering ? 'Pause voice message' : 'Play voice message')}
         >
           {hasLoadError ? (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="8" x2="12" y2="12" />
               <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          ) : isBuffering && !isPlaying ? (
+            <svg className="audio-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <circle cx="12" cy="12" r="9" opacity="0.25" />
+              <path d="M12 3a9 9 0 0 1 9 9" />
             </svg>
           ) : isPlaying ? (
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -683,4 +1029,4 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = ({
       )}
     </PlayerContainer>
   );
-};
+});

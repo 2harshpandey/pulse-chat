@@ -62,6 +62,9 @@ export function useChatSelection({
     prevSelectModeRef.current = isSelectModeActive;
   }, [isSelectModeActive, messages.length, isAtBottomRef, chatContainerRef]);
 
+  const messagesRef = useRef<Message[]>(messages);
+  messagesRef.current = messages;
+
   // Delete handlers
   const deleteForMe = useCallback(
     (messageId: string) => {
@@ -74,11 +77,11 @@ export function useChatSelection({
   const deleteForEveryone = useCallback(
     (messageId: string) => {
       if (!ws.current || ws.current.readyState !== WebSocket.OPEN) return;
-      const msgObj = messages.find((m) => m.id === messageId);
+      const msgObj = messagesRef.current.find((m) => m.id === messageId);
       if (msgObj && msgObj.isDeleted) return;
       ws.current.send(JSON.stringify({ type: 'delete_for_everyone', messageId, roomId }));
     },
-    [messages, roomId, ws]
+    [roomId, ws]
   );
 
   const handleOpenDeleteMenu = useCallback(

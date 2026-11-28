@@ -1,5 +1,6 @@
 import React from 'react';
-import EmojiPicker, { EmojiClickData, EmojiStyle, Theme } from 'emoji-picker-react';
+import type { EmojiClickData } from 'emoji-picker-react';
+import { LazyEmojiPicker } from '../LazyEmojiPicker';
 import { MobileEmojiPanel, EmojiPickerWrapper } from '../../Chat.styles';
 import { preserveKeyboardFocus } from '../../utils';
 
@@ -43,10 +44,9 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
       />
       {isMobileView ? (
         <MobileEmojiPanel style={{ zIndex: 1200 }}>
-          <EmojiPicker
+          <LazyEmojiPicker
             onEmojiClick={onEmojiSelect}
-            theme={isDark ? Theme.DARK : Theme.LIGHT}
-            emojiStyle={EmojiStyle.NATIVE}
+            isDark={isDark}
             autoFocusSearch={false}
             width="100%"
             lazyLoadEmojis={true}
@@ -64,10 +64,9 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
             zIndex: 1200,
           }}
         >
-          <EmojiPicker
+          <LazyEmojiPicker
             onEmojiClick={onEmojiSelect}
-            theme={isDark ? Theme.DARK : Theme.LIGHT}
-            emojiStyle={EmojiStyle.NATIVE}
+            isDark={isDark}
             autoFocusSearch={false}
             lazyLoadEmojis={true}
           />

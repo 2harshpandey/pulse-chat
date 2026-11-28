@@ -1,8 +1,9 @@
 import React from 'react';
-import EmojiPicker, { EmojiClickData, EmojiStyle, Theme } from 'emoji-picker-react';
+import type { EmojiClickData } from 'emoji-picker-react';
+import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { Message, Gif } from '../types';
 import { MAX_MESSAGE_LENGTH } from '../constants';
-import { sanitizeMediaUrl, preserveKeyboardFocus } from '../utils';
+import { sanitizeMediaUrl, preserveKeyboardFocus, normalizeOverlayText } from '../utils';
 import { detectFirstUrl, renderTextWithLinks } from '../utils/urlLinkUtils';
 import { FilmIcon, FileIcon } from '../TypingIndicator';
 import {
@@ -83,6 +84,9 @@ export interface ChatFooterProps {
   inputOverlayRef?: React.RefObject<HTMLDivElement>;
   messageInputRef?: React.RefObject<HTMLTextAreaElement>;
   inputMessage: string;
+  subscribeInputMessage?: (listener: () => void) => () => void;
+  getInputMessageSnapshot?: () => string;
+  onSyncInputLayout?: (value: string) => void;
   onInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onInputFocus?: () => void;
   onInputBlur?: () => void;
@@ -97,6 +101,8 @@ export interface ChatFooterProps {
   isDark: boolean;
 }
 
+const NOOP_SUBSCRIBE_INPUT = () => () => {};
+
 export const ChatFooter: React.FC<ChatFooterProps> = ({
   isSelectModeActive,
   selectedMessages,
@@ -106,7 +112,6 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
   currentUserId,
   onCancelSelectMode,
   onStartEdit,
-  onCopyMessage,
   onOpenReport,
   onInitiateDelete,
   hasSelectedMedia,
@@ -147,6 +152,9 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
   inputOverlayRef,
   messageInputRef,
   inputMessage,
+  subscribeInputMessage,
+  getInputMessageSnapshot,
+  onSyncInputLayout,
   onInputChange,
   onInputFocus,
   onInputBlur,
@@ -160,6 +168,24 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
   isDark,
 }) => {
   const recorder = useVoiceRecorder();
+  const getInputSnapshot = React.useCallback(
+    () => (getInputMessageSnapshot ? getInputMessageSnapshot() : inputMessage),
+    [getInputMessageSnapshot, inputMessage]
+  );
+  const activeInputMessage = React.useSyncExternalStore(
+    subscribeInputMessage ?? NOOP_SUBSCRIBE_INPUT,
+    getInputSnapshot,
+    getInputSnapshot
+  );
+  const activeNormalizedOverlayMessage = React.useMemo(
+    () => (subscribeInputMessage ? normalizeOverlayText(activeInputMessage) : normalizedOverlayMessage),
+    [subscribeInputMessage, activeInputMessage, normalizedOverlayMessage]
+  );
+  React.useLayoutEffect(() => {
+    if (subscribeInputMessage && onSyncInputLayout) {
+      onSyncInputLayout(activeInputMessage);
+    }
+  }, [subscribeInputMessage, activeInputMessage, onSyncInputLayout]);
   const [previewSnapshot, setPreviewSnapshot] = React.useState<VoicePreviewSnapshot | null>(null);
   const [previewInitiallyPlaying, setPreviewInitiallyPlaying] = React.useState(false);
   const [isFinalizingRecording, setIsFinalizingRecording] = React.useState(false);
@@ -354,7 +380,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
   }, [recorder.isRecording, handleSendVoice]);
 
   const hasSendableContent = Boolean(
-    (inputMessage || '').trim() ||
+    (activeInputMessage || '').trim() ||
     stagedFile ||
     stagedGif ||
     stagedFiles.length > 0 ||
@@ -474,12 +500,12 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
 
                 <InputTextWrapper>
                   {(() => {
-                    const hasUrl = Boolean(detectFirstUrl(normalizedOverlayMessage));
+                    const hasUrl = Boolean(detectFirstUrl(activeNormalizedOverlayMessage));
                     return (
                       <>
                         {hasUrl && (
                           <InputHighlightOverlay ref={inputOverlayRef} aria-hidden="true">
-                            {renderTextWithLinks(normalizedOverlayMessage, 'other')}
+                            {renderTextWithLinks(activeNormalizedOverlayMessage, 'other')}
                           </InputHighlightOverlay>
                         )}
                         <MessageInput
@@ -498,7 +524,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                                   ? 'Add a caption...'
                                   : 'Type your message...'
                           }
-                          value={inputMessage}
+                          value={activeInputMessage}
                           onChange={onInputChange}
                           onFocus={onInputFocus}
                           onBlur={onInputBlur}
@@ -512,9 +538,9 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                   })()}
                 </InputTextWrapper>
 
-                {inputMessage.length >= MAX_MESSAGE_LENGTH - 200 && (
-                  <CharacterCounter $warning={inputMessage.length >= MAX_MESSAGE_LENGTH - 20}>
-                    {MAX_MESSAGE_LENGTH - inputMessage.length}
+                {activeInputMessage.length >= MAX_MESSAGE_LENGTH - 200 && (
+                  <CharacterCounter $warning={activeInputMessage.length >= MAX_MESSAGE_LENGTH - 20}>
+                    {MAX_MESSAGE_LENGTH - activeInputMessage.length}
                   </CharacterCounter>
                 )}
               </>
@@ -616,14 +642,13 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
 
           {isMobileView && isEmojiPickerOpen && (
             <div ref={emojiPickerRef} style={{ width: '100%', background: 'var(--bg-elevated)', borderTop: '1px solid var(--border-primary)' }}>
-              <EmojiPicker
+              <LazyEmojiPicker
                 onEmojiClick={onEmojiClick}
                 autoFocusSearch={false}
-                theme={isDark ? Theme.DARK : Theme.LIGHT}
-                emojiStyle={EmojiStyle.NATIVE}
+                isDark={isDark}
                 width="100%"
                 height="42dvh"
-                lazyLoadEmojis={false}
+                lazyLoadEmojis={true}
               />
             </div>
           )}
