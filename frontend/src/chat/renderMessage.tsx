@@ -21,7 +21,7 @@ import {
 import {
   MediaContent, MediaImageWrapper, MediaVideoWrapperDiv,
   FileAttachmentCard, FileAttachmentMeta, FileAttachmentName, FileAttachmentDetails,
-  MessageText, VideoPlayerWrapper,
+  MessageText, VideoPlayerWrapper, FileDiscardOverlayBtn,
 } from './ChatStyledComponents';
 import { VideoPlayer } from './VideoPlayer';
 import { AudioMessagePlayer } from './components/message/AudioMessagePlayer';
@@ -31,6 +31,7 @@ import {
   MediaTapToLoadOverlay,
   MediaUploadProgressOverlay,
   MediaDownloadActionOverlay,
+  CancelSvg,
 } from './components/message/MediaOverlayPrimitives';
 import type { TransferInfo } from './TransferManager';
 
@@ -66,6 +67,7 @@ interface ChatImageMediaProps {
   openLightbox: (url: string, canonicalUrl?: string) => void;
   onResumeUpload?: (messageId: string) => void;
   onCancelUpload?: (messageId: string) => void;
+  onDiscardUpload?: (messageId: string) => void;
   triggerDownload: (filename: string) => void;
   sender: 'me' | 'other';
 }
@@ -92,6 +94,7 @@ const ChatImageMedia: React.FC<ChatImageMediaProps> = React.memo(({
   openLightbox,
   onResumeUpload,
   onCancelUpload,
+  onDiscardUpload,
   triggerDownload,
   sender,
 }) => {
@@ -164,8 +167,10 @@ const ChatImageMedia: React.FC<ChatImageMediaProps> = React.memo(({
               <MediaUploadProgressOverlay
                 messageId={msg.id}
                 transferInfo={transferInfo}
+                isSelectModeActive={isSelectModeActive}
                 onResumeUpload={onResumeUpload}
                 onCancelUpload={onCancelUpload}
+                onDiscardUpload={onDiscardUpload}
               />
             )}
           </>
@@ -186,7 +191,7 @@ const ChatImageMedia: React.FC<ChatImageMediaProps> = React.memo(({
             onTrigger={() => triggerDownload(displayFilename || 'image')}
           />
         )}
-        {msg.url && !shouldGateMedia && isNonTouchDevice() && isPhotoOrGif(msg) && (
+        {msg.url && !shouldGateMedia && !msg.isUploading && isNonTouchDevice() && isPhotoOrGif(msg) && (
           <MediaCopyButton
             url={msg.url}
             isGif={isGifMessage(msg)}
@@ -230,6 +235,7 @@ export const renderMessageContent = (
   onMediaLoad?: () => void,
   isSelectModeActive: boolean = false,
   onMediaError?: (messageId: string, url?: string) => void,
+  onDiscardUpload?: (messageId: string) => void,
 ) => {
   const isAudio = isAudioMedia(msg);
   const isVideo = isVideoMedia(msg);
@@ -293,6 +299,7 @@ export const renderMessageContent = (
         openLightbox={openLightbox}
         onResumeUpload={onResumeUpload}
         onCancelUpload={onCancelUpload}
+        onDiscardUpload={onDiscardUpload}
         triggerDownload={triggerDownload}
         sender={sender}
       />
@@ -332,8 +339,10 @@ export const renderMessageContent = (
                 <MediaUploadProgressOverlay
                   messageId={msg.id}
                   transferInfo={transferInfo}
+                  isSelectModeActive={isSelectModeActive}
                   onResumeUpload={onResumeUpload}
                   onCancelUpload={onCancelUpload}
+                  onDiscardUpload={onDiscardUpload}
                 />
               )}
             </VideoPlayerWrapper>
@@ -401,23 +410,47 @@ export const renderMessageContent = (
             <FileAttachmentDetails>{fileMetaLabel}</FileAttachmentDetails>
           </FileAttachmentMeta>
           {msg.isUploading ? (
-            <div 
-              style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', cursor: 'pointer' }}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                if (transferInfo?.state === 'paused') {
-                  onResumeUpload?.(msg.id);
-                } else {
-                  onCancelUpload?.(msg.id);
-                }
-              }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              <RingedProgressIcon progress={transferInfo?.progress || 0} isPaused={transferInfo?.state === 'paused'} isUpload={true} />
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', cursor: 'pointer' }}
+                title={transferInfo?.state === 'paused' ? 'Resume upload' : 'Pause upload'}
+                onPointerDown={(e) => {
+                  if (isSelectModeActive) return;
+                  e.stopPropagation();
+                  e.preventDefault();
+                  if (transferInfo?.state === 'paused') {
+                    onResumeUpload?.(msg.id);
+                  } else {
+                    onCancelUpload?.(msg.id);
+                  }
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                <RingedProgressIcon progress={transferInfo?.progress || 0} isPaused={transferInfo?.state === 'paused'} isUpload={true} />
+              </div>
+              {onDiscardUpload && !isSelectModeActive && (
+                <FileDiscardOverlayBtn
+                  type="button"
+                  data-testid="discard-upload-btn"
+                  title="Cancel and remove upload"
+                  aria-label="Cancel and remove upload"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    preserveKeyboardFocus(e);
+                  }}
+                  onMouseDown={preserveKeyboardFocus}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onDiscardUpload(msg.id);
+                  }}
+                >
+                  <CancelSvg />
+                </FileDiscardOverlayBtn>
+              )}
             </div>
           ) : canDownload && isDownloadInProgress ? (
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', cursor: 'pointer' }}>

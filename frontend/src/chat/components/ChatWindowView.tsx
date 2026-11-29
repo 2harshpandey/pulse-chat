@@ -291,6 +291,7 @@ export function ChatWindowView({ chat }: ChatWindowViewProps) {
             onRequestDownload={media.handleRequestDownload}
             handleResumeUpload={media.handleResumeUpload}
             handleCancelUpload={media.handleCancelUpload}
+            handleDiscardUpload={media.handleDiscardUpload}
             activeDeleteMenu={selection.activeDeleteMenu}
             deleteMenuRef={selection.deleteMenuRef}
             deleteForMe={selection.deleteForMe}

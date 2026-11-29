@@ -12,9 +12,10 @@ import {
   reconcileUploadedMessageInList,
   revokeBlobUrl,
   inferMimeTypeFromUrl,
+  addDeletedForMeIds,
 } from '../utils';
 import { getCachedMediaBlob, setCachedMediaBlob, removeCachedMediaBlob } from '../../mediaCache';
-import { transferManager } from '../TransferManager';
+import { transferManager, cleanupDiscardedUploads } from '../TransferManager';
 import { useChatLightbox } from './useChatLightbox';
 import { useChatGifPicker } from './useChatGifPicker';
 
@@ -778,6 +779,19 @@ export function useChatMedia({
     transferManager.pauseTransfer(messageId);
   }, []);
 
+  const handleDiscardUpload = useCallback(
+    (messageId: string) => {
+      if (!messageId) return;
+      addDeletedForMeIds(userId, [messageId]);
+      cleanupDiscardedUploads([messageId], messagesRef.current, { roomId, userId, apiBase });
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      if (transferManager.activeUploadCount === 0) {
+        stopSendingActivity?.();
+      }
+    },
+    [apiBase, roomId, setMessages, stopSendingActivity, userId]
+  );
+
   useEffect(() => {
     return () => {
       mediaLoadAbortControllersRef.current.forEach((controller) => {
@@ -904,6 +918,7 @@ export function useChatMedia({
     handleRequestDownload,
     handleResumeUpload,
     handleCancelUpload,
+    handleDiscardUpload,
     handleMediaError,
     setPresenceActivity,
   };

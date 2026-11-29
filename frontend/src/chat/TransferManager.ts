@@ -1,5 +1,5 @@
 import { setCachedMediaBlob, removeCachedMediaBlob, getCachedMediaForUser, clearOtherSessions } from '../mediaCache';
-import { buildDownloadProxyUrl, getSessionToken, getStoredValue } from './utils';
+import { buildDownloadProxyUrl, getSessionToken, getStoredValue, markBlobUrlRevoked, resolveApiBaseUrl } from './utils';
 
 // We use sessionStorage to maintain a unique session ID.
 // When the tab is closed, this session ID is lost.
@@ -411,18 +411,35 @@ class TransferManager {
   cancelTransfer(id: string) {
     const info = this.transfers.get(id);
     if (info) {
-      if (info.abortController) info.abortController.abort();
       this.transfers.delete(id);
+      if (info.abortController) info.abortController.abort();
       if (this.restoredObjectUrls.has(id)) {
-        URL.revokeObjectURL(this.restoredObjectUrls.get(id)!);
+        try {
+          URL.revokeObjectURL(this.restoredObjectUrls.get(id)!);
+        } catch (_) {}
         this.restoredObjectUrls.delete(id);
       }
-      
+
       // Cleanup partial/upload from IndexedDB
       removeCachedMediaBlob(currentSessionId, id, info.type === 'upload' ? 'upload' : 'download_partial').catch(() => {});
-      
+
       this.notify();
     }
+  }
+
+  /**
+   * Aborts an in-flight/paused upload, revokes its object URL, and purges it from IndexedDB.
+   */
+  discardUpload(id: string) {
+    if (!id) return;
+    this.cancelTransfer(id);
+    if (this.restoredObjectUrls.has(id)) {
+      try {
+        URL.revokeObjectURL(this.restoredObjectUrls.get(id)!);
+      } catch (_) {}
+      this.restoredObjectUrls.delete(id);
+    }
+    removeCachedMediaBlob(currentSessionId, id, 'upload').catch(() => {});
   }
 
   private handleUploadError(id: string, errorMsg: string) {
@@ -643,3 +660,48 @@ class TransferManager {
 }
 
 export const transferManager = new TransferManager();
+
+/**
+ * Shared cleanup for discarded/deleted unsent or failed uploads across selection and overlay controls.
+ */
+export function cleanupDiscardedUploads(
+  messageIds: string[],
+  messages: Array<{ id?: string; clientTempId?: string; url?: string; localBlobUrl?: string; isUploading?: boolean; uploadError?: boolean }>,
+  options: { roomId: string; userId: string; apiBase?: string }
+): string[] {
+  const { roomId, userId, apiBase = resolveApiBaseUrl() } = options;
+  const uploadIdsToDiscard: string[] = [];
+
+  for (const id of messageIds) {
+    if (!id) continue;
+    const msg = messages.find((m) => m.id === id || m.clientTempId === id);
+    const transfer = transferManager.getTransfer(id);
+    const isUpload = Boolean(msg?.isUploading || msg?.uploadError || transfer?.type === 'upload');
+    if (!isUpload) continue;
+
+    uploadIdsToDiscard.push(id);
+    if (msg?.clientTempId && msg.clientTempId !== id) {
+      uploadIdsToDiscard.push(msg.clientTempId);
+    }
+
+    transferManager.discardUpload(id);
+    if (msg?.clientTempId && msg.clientTempId !== id) {
+      transferManager.discardUpload(msg.clientTempId);
+    }
+
+    for (const candidateUrl of [msg?.url, msg?.localBlobUrl]) {
+      if (candidateUrl && candidateUrl.startsWith('blob:')) {
+        markBlobUrlRevoked(candidateUrl);
+        try {
+          URL.revokeObjectURL(candidateUrl);
+        } catch (_) {}
+      }
+    }
+  }
+
+  if (uploadIdsToDiscard.length > 0 && roomId && userId) {
+    void transferManager.discardPreUploads(roomId, apiBase, userId, uploadIdsToDiscard, [], false);
+  }
+
+  return uploadIdsToDiscard;
+}

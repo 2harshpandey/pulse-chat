@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import type { Message } from '../types';
 import { MIN_REPORT_REASON_LENGTH, MAX_REPORT_REASON_LENGTH } from '../constants';
 import { addDeletedForMeIds, clearOverlayGuardHistoryEntry } from '../utils';
+import { transferManager, cleanupDiscardedUploads } from '../TransferManager';
 
 interface UseChatSelectionProps {
   userId: string;
@@ -69,16 +70,17 @@ export function useChatSelection({
   const deleteForMe = useCallback(
     (messageId: string) => {
       addDeletedForMeIds(userId, [messageId]);
+      cleanupDiscardedUploads([messageId], messagesRef.current, { roomId, userId });
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
     },
-    [userId, setMessages]
+    [roomId, userId, setMessages]
   );
 
   const deleteForEveryone = useCallback(
     (messageId: string) => {
       if (!ws.current || ws.current.readyState !== WebSocket.OPEN) return;
       const msgObj = messagesRef.current.find((m) => m.id === messageId);
-      if (msgObj && msgObj.isDeleted) return;
+      if (msgObj && (msgObj.isDeleted || msgObj.isUploading || msgObj.uploadError)) return;
       ws.current.send(JSON.stringify({ type: 'delete_for_everyone', messageId, roomId }));
     },
     [roomId, ws]
@@ -141,7 +143,10 @@ export function useChatSelection({
         (msg) => now - new Date(msg.timestamp || (msg as any).createdAt || 0).getTime() < timeLimit
       );
       const noneAlreadyDeleted = targetMessages.every((msg) => !msg.isDeleted);
-      return allMessagesAreRecent && noneAlreadyDeleted;
+      const noneUnsentUpload = targetMessages.every(
+        (msg) => !msg.isUploading && !msg.uploadError && transferManager.getTransfer(msg.id)?.type !== 'upload'
+      );
+      return allMessagesAreRecent && noneAlreadyDeleted && noneUnsentUpload;
     },
     [userId]
   );
@@ -165,6 +170,7 @@ export function useChatSelection({
 
   const handleBulkDeleteForMe = useCallback(() => {
     addDeletedForMeIds(userId, selectedMessages);
+    cleanupDiscardedUploads(selectedMessages, messagesRef.current, { roomId, userId });
     setMessages((prev) => prev.filter((m) => !selectedMessages.includes(m.id)));
     if (overlayGuardPushed.current) {
       clearOverlayGuardHistoryEntry();
@@ -173,14 +179,14 @@ export function useChatSelection({
     setIsDeleteConfirmationVisible(false);
     setIsSelectModeActive(false);
     setSelectedMessages([]);
-  }, [overlayGuardPushed, selectedMessages, userId, setMessages]);
+  }, [overlayGuardPushed, roomId, selectedMessages, userId, setMessages]);
 
   const handleBulkDeleteForEveryone = useCallback(() => {
     const socket = ws.current;
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
     selectedMessages.forEach((id) => {
       const msgObj = messages.find((m) => m.id === id);
-      if (msgObj && msgObj.isDeleted) return;
+      if (msgObj && (msgObj.isDeleted || msgObj.isUploading || msgObj.uploadError)) return;
       socket.send(JSON.stringify({ type: 'delete_for_everyone', messageId: id, roomId }));
     });
     if (overlayGuardPushed.current) {

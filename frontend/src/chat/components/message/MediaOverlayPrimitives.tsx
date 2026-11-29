@@ -6,6 +6,7 @@ import {
   MediaLoadLabel,
   MediaSizeBadge,
   MediaDownloadOverlayBtn,
+  MediaDiscardOverlayBtn,
   DownloadProgressRing,
 } from '../../ChatStyledComponents';
 import type { TransferInfo } from '../../TransferManager';
@@ -123,52 +124,80 @@ export const MediaTapToLoadOverlay: React.FC<MediaTapToLoadOverlayProps> = ({
 interface MediaUploadProgressOverlayProps {
   messageId: string;
   transferInfo?: TransferInfo;
+  isSelectModeActive?: boolean;
   onResumeUpload?: (messageId: string) => void;
   onCancelUpload?: (messageId: string) => void;
+  onDiscardUpload?: (messageId: string) => void;
 }
 
 /**
- * Shared upload progress / pause / resume gate overlay for in-flight image and video uploads.
+ * Shared upload progress / pause / resume gate overlay for in-flight image and video uploads,
+ * with a separate corner cancel/discard button so users can either resume or delete permanently.
  */
 export const MediaUploadProgressOverlay: React.FC<MediaUploadProgressOverlayProps> = ({
   messageId,
   transferInfo,
+  isSelectModeActive = false,
   onResumeUpload,
   onCancelUpload,
+  onDiscardUpload,
 }) => (
-  <MediaLoadGate
-    type="button"
-    onPointerDown={preserveKeyboardFocus}
-    onMouseDown={preserveKeyboardFocus}
-    onClick={(e) => {
-      e.stopPropagation();
-      const target = e.target as HTMLElement;
-      if (!target.closest('[data-action-btn="true"]')) return;
+  <>
+    <MediaLoadGate
+      type="button"
+      onPointerDown={preserveKeyboardFocus}
+      onMouseDown={preserveKeyboardFocus}
+      onClick={(e) => {
+        if (isSelectModeActive) return;
+        e.stopPropagation();
+        const target = e.target as HTMLElement;
+        if (!target.closest('[data-action-btn="true"]')) return;
 
-      if (transferInfo?.state === 'paused') {
-        onResumeUpload?.(messageId);
-      } else {
-        onCancelUpload?.(messageId);
-      }
-    }}
-    $isLoading={true}
-    $isUploadGate={true}
-  >
-    <MediaLoadIcon data-action-btn="true">
-      <RingedProgressIcon
-        progress={transferInfo?.progress || 0}
-        isPaused={transferInfo?.state === 'paused'}
-        isUpload={true}
-      />
-    </MediaLoadIcon>
-    <MediaLoadLabel>
-      {transferInfo?.state === 'paused'
-        ? 'Paused'
-        : (transferInfo?.progress || 0) >= 0.9
-        ? 'Processing...'
-        : `Uploading ${Math.round((transferInfo?.progress || 0) * 100)}%`}
-    </MediaLoadLabel>
-  </MediaLoadGate>
+        if (transferInfo?.state === 'paused') {
+          onResumeUpload?.(messageId);
+        } else {
+          onCancelUpload?.(messageId);
+        }
+      }}
+      $isLoading={true}
+      $isUploadGate={true}
+    >
+      <MediaLoadIcon data-action-btn="true">
+        <RingedProgressIcon
+          progress={transferInfo?.progress || 0}
+          isPaused={transferInfo?.state === 'paused'}
+          isUpload={true}
+        />
+      </MediaLoadIcon>
+      <MediaLoadLabel>
+        {transferInfo?.state === 'paused'
+          ? 'Paused'
+          : (transferInfo?.progress || 0) >= 0.9
+          ? 'Processing...'
+          : `Uploading ${Math.round((transferInfo?.progress || 0) * 100)}%`}
+      </MediaLoadLabel>
+    </MediaLoadGate>
+    {onDiscardUpload && !isSelectModeActive && (
+      <MediaDiscardOverlayBtn
+        type="button"
+        data-testid="discard-upload-btn"
+        title="Cancel and remove upload"
+        aria-label="Cancel and remove upload"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          preserveKeyboardFocus(e);
+        }}
+        onMouseDown={preserveKeyboardFocus}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onDiscardUpload(messageId);
+        }}
+      >
+        <CancelSvg />
+      </MediaDiscardOverlayBtn>
+    )}
+  </>
 );
 
 interface MediaDownloadActionOverlayProps {

@@ -2,7 +2,7 @@ import type React from 'react';
 import type { Message } from '../types';
 import type { UserProfile } from '../../UserContext';
 import { INITIAL_FIRST_ITEM_INDEX, INITIAL_HISTORY_BATCH_SIZE } from '../constants';
-import { clearOverlayGuardHistoryEntry, normalizeMessageId, setSessionToken } from '../utils';
+import { clearOverlayGuardHistoryEntry, getDeletedForMeIds, normalizeMessageId, setSessionToken } from '../utils';
 import { transferManager } from '../TransferManager';
 import { resetMessageWindow } from './chatWindowHelper';
 
@@ -186,6 +186,7 @@ function handleHistoryFrame(ctx: WsMessageRouterContext, messageData: any): void
   transferManager.restoreSessionDownloads().catch(console.error);
   transferManager.restoreSessionUploads(ctx.roomId).then((restoredUploads) => {
     if (restoredUploads.length > 0) {
+      const deletedForMe = getDeletedForMeIds(ctx.userId);
       ctx.setMessages(prev => {
         const existingIds = new Set<string>();
         for (const m of prev) {
@@ -195,6 +196,14 @@ function handleHistoryFrame(ctx: WsMessageRouterContext, messageData: any): void
         const uniqueRestored = restoredUploads.filter(m => {
           const nId = normalizeMessageId(m.id);
           const nTemp = (m as any).clientTempId ? normalizeMessageId((m as any).clientTempId) : '';
+          if (
+            deletedForMe.has(m.id) ||
+            (nId && deletedForMe.has(nId)) ||
+            (nTemp && deletedForMe.has(nTemp))
+          ) {
+            transferManager.discardUpload(m.id);
+            return false;
+          }
           return (!nId || !existingIds.has(nId)) && (!nTemp || !existingIds.has(nTemp));
         });
         if (uniqueRestored.length === 0) return prev;

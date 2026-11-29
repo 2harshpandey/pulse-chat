@@ -137,6 +137,7 @@ export interface MessageItemProps {
   onVideoFullscreenEnter?: (messageId: string) => void;
   onResumeUpload?: (messageId: string) => void;
   onCancelUpload?: (messageId: string) => void;
+  onDiscardUpload?: (messageId: string) => void;
   onMediaError?: (messageId: string, url?: string) => void;
   quotedGroupInfo?: { count: number; primaryId: string; caption?: string };
   quotedPreviewThumbUrl?: string;

@@ -120,6 +120,105 @@ export const MediaDownloadOverlayBtn = styled.button`
   @media (max-width: 768px) { width: 32px; height: 32px; }
 `;
 
+/* Premium glassmorphic discard/cancel button with high contrast against dark & light backgrounds */
+export const MediaDiscardOverlayBtn = styled.button`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.88) 0%, rgba(15, 23, 42, 0.94) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  svg {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2.6;
+    transition: transform 0.2s ease;
+  }
+
+  &:hover {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.32) 0%, rgba(185, 28, 28, 0.44) 100%);
+    border-color: rgba(248, 113, 113, 0.75);
+    color: #ffffff;
+    transform: scale(1.08);
+    box-shadow: 0 6px 18px rgba(239, 68, 68, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+
+    svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  @media (max-width: 768px) {
+    width: 30px;
+    height: 30px;
+    top: 7px;
+    right: 7px;
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+`;
+
+export const FileDiscardOverlayBtn = styled.button`
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  svg {
+    width: 11px;
+    height: 11px;
+    stroke-width: 2.6;
+    transition: transform 0.2s ease;
+  }
+
+  &:hover {
+    background: rgba(239, 68, 68, 0.36);
+    border-color: rgba(248, 113, 113, 0.75);
+    color: #ffffff;
+    transform: scale(1.1);
+
+    svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+`;
+
 /* Uniform frame wrapper for media objects to prevent scroll glitches during lazy load */
 export const MediaImageWrapper = styled.div`
   ${mediaFrameStyles}

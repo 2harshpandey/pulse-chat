@@ -68,6 +68,7 @@ export const MessageItem = React.memo(({
   onVideoFullscreenEnter,
   onResumeUpload,
   onCancelUpload,
+  onDiscardUpload,
   onMediaError,
   quotedGroupInfo,
   quotedPreviewThumbUrl: passedQuotedThumbUrl,
@@ -406,7 +407,8 @@ export const MessageItem = React.memo(({
                   onCancelUpload,
                   undefined,
                   isSelectModeActive,
-                  onMediaError
+                  onMediaError,
+                  onDiscardUpload
                 )}
                 <FooterContainer $sender={sender}>
                   <Timestamp $sender={sender}>{msg.edited && <span>(edited) </span>}{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Timestamp>

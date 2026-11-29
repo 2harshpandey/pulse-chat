@@ -180,6 +180,7 @@ export interface MessagesListProps {
   onRequestDownload: (messageId: string, mediaUrl: string, filename: string) => void;
   handleResumeUpload: (messageId: string) => void;
   handleCancelUpload: (messageId: string) => void;
+  handleDiscardUpload?: (messageId: string) => void;
   activeDeleteMenu: string | null;
   deleteMenuRef: React.RefObject<HTMLDivElement>;
   deleteForMe: (messageId: string) => void;
@@ -230,6 +231,7 @@ export const MessagesList = React.memo(function MessagesList({
   onRequestDownload,
   handleResumeUpload,
   handleCancelUpload,
+  handleDiscardUpload,
   activeDeleteMenu,
   deleteMenuRef,
   deleteForMe,
@@ -602,6 +604,7 @@ export const MessagesList = React.memo(function MessagesList({
               onRequestDownload={onRequestDownload}
               onResumeUpload={handleResumeUpload}
               onCancelUpload={handleCancelUpload}
+              onDiscardUpload={handleDiscardUpload}
               activeDeleteMenu={activeDeleteMenu}
               deleteMenuRef={deleteMenuRef}
               deleteForMe={deleteForMe}

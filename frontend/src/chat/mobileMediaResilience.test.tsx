@@ -2,8 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, render, screen, fireEvent } from '@testing-library/react';
 import { useChatWebSocket } from './hooks/useChatWebSocket';
 import { useChatMedia } from './hooks/useChatMedia';
+import { useChatSelection } from './hooks/useChatSelection';
 import { useTabSessionLock } from './hooks/useTabSessionLock';
 import { OtherTabOverlay } from './components/modals/OtherTabOverlay';
+import { MediaUploadProgressOverlay } from './components/message/MediaOverlayPrimitives';
+import { transferManager } from './TransferManager';
+import { addDeletedForMeIds, getDeletedForMeIds } from './utils';
 import type { Message } from './types';
 
 describe('Mobile Media Upload & Reconnect Resilience', () => {
@@ -492,6 +496,191 @@ describe('Mobile Media Upload & Reconnect Resilience', () => {
       await new Promise((r) => setTimeout(r, 30));
     });
     expect(tab1.current.isDisplacedByOtherTab).toBe(true);
+    localStorage.clear();
+  });
+
+  it('MediaUploadProgressOverlay keeps paused middle button for Resume while providing separate Cancel button', () => {
+    const onResumeUpload = vi.fn();
+    const onCancelUpload = vi.fn();
+    const onDiscardUpload = vi.fn();
+
+    const { container } = render(
+      <MediaUploadProgressOverlay
+        messageId="vid-up-1"
+        transferInfo={{ id: 'vid-up-1', type: 'upload', state: 'paused', progress: 0.42 }}
+        onResumeUpload={onResumeUpload}
+        onCancelUpload={onCancelUpload}
+        onDiscardUpload={onDiscardUpload}
+      />
+    );
+
+    expect(screen.getByText('Paused')).toBeDefined();
+    const actionIcon = container.querySelector('[data-action-btn="true"]') as HTMLElement;
+    expect(actionIcon).toBeTruthy();
+    fireEvent.click(actionIcon);
+    expect(onResumeUpload).toHaveBeenCalledWith('vid-up-1');
+    expect(onDiscardUpload).not.toHaveBeenCalled();
+
+    const discardBtn = screen.getByTestId('discard-upload-btn');
+    fireEvent.click(discardBtn);
+    expect(onDiscardUpload).toHaveBeenCalledWith('vid-up-1');
+    expect(onResumeUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it('useChatSelection hides Delete for everyone for unsent uploads and purges storage/transfer on Delete for me', () => {
+    localStorage.clear();
+    const discardUploadSpy = vi.spyOn(transferManager, 'discardUpload').mockImplementation(() => {});
+    const discardPreUploadsSpy = vi.spyOn(transferManager, 'discardPreUploads').mockResolvedValue();
+
+    let currentMessages: Message[] = [
+      {
+        id: 'up-vid-1',
+        type: 'video',
+        url: 'blob:http://localhost/video-1',
+        isUploading: true,
+        userId: 'user-123',
+        username: 'Tester',
+        timestamp: new Date().toISOString(),
+      },
+      {
+        id: 'sent-msg-1',
+        type: 'text',
+        text: 'Sent message',
+        isUploading: false,
+        userId: 'user-123',
+        username: 'Tester',
+        timestamp: new Date().toISOString(),
+      },
+    ];
+    const setMessages = vi.fn((updater: any) => {
+      currentMessages = typeof updater === 'function' ? updater(currentMessages) : updater;
+    });
+
+    const { result } = renderHook(() =>
+      useChatSelection({
+        userId: 'user-123',
+        roomId: 'room-abc',
+        ws: { current: null },
+        messages: currentMessages,
+        setMessages,
+        chatContainerRef: { current: null },
+        isAtBottomRef: { current: true },
+        overlayGuardPushed: { current: false },
+      })
+    );
+
+    act(() => {
+      result.current.handleInitiateDeleteForMessage(currentMessages[0]);
+    });
+    expect(result.current.isDeleteConfirmationVisible).toBe(true);
+    expect(result.current.canDeleteForEveryone).toBe(false);
+
+    act(() => {
+      result.current.handleInitiateDeleteForMessage(currentMessages[1]);
+    });
+    expect(result.current.canDeleteForEveryone).toBe(true);
+
+    act(() => {
+      result.current.deleteForMe('up-vid-1');
+    });
+    expect(discardUploadSpy).toHaveBeenCalledWith('up-vid-1');
+    expect(discardPreUploadsSpy).toHaveBeenCalledWith('room-abc', expect.any(String), 'user-123', ['up-vid-1'], [], false);
+    expect(getDeletedForMeIds('user-123').has('up-vid-1')).toBe(true);
+    expect(currentMessages.some((m) => m.id === 'up-vid-1')).toBe(false);
+
+    discardUploadSpy.mockRestore();
+    discardPreUploadsSpy.mockRestore();
+    localStorage.clear();
+  });
+
+  it('wsMessageRouter filters out and purges restored uploads previously deleted for me', async () => {
+    localStorage.clear();
+    addDeletedForMeIds('user-123', ['discarded-up-1']);
+    const restoreSpy = vi.spyOn(transferManager, 'restoreSessionUploads').mockResolvedValue([
+      {
+        id: 'discarded-up-1',
+        type: 'video',
+        url: 'blob:http://localhost/discarded',
+        isUploading: true,
+        userId: 'user-123',
+        username: 'Tester',
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+    const discardUploadSpy = vi.spyOn(transferManager, 'discardUpload').mockImplementation(() => {});
+
+    let currentMessages: Message[] = [];
+    const setMessages = vi.fn((updater: any) => {
+      currentMessages = typeof updater === 'function' ? updater(currentMessages) : updater;
+    });
+    const messagesRef = { current: currentMessages };
+    const wsRef: { current: any } = { current: null };
+
+    renderHook(() =>
+      useChatWebSocket({
+        ws: wsRef,
+        userId: 'user-123',
+        roomId: 'room-abc',
+        userProfile: stableProfile,
+        logout: vi.fn(),
+        overlayGuardPushed: { current: false },
+        playNotificationSound: vi.fn(),
+        setMessages,
+        messagesRef,
+        setPinnedMessages: vi.fn(),
+        setCurrentPinnedIndex: vi.fn(),
+        setHistoryLoaded: vi.fn(),
+        setHistorySessionId: vi.fn(),
+        setFirstItemIndex: vi.fn(),
+        setOldestLoadedAt: vi.fn(),
+        oldestLoadedAtRef: { current: null },
+        setHasMoreOlderMessages: vi.fn(),
+        hasMoreOlderMessagesRef: { current: false },
+        setHasMoreNewerMessages: vi.fn(),
+        hasMoreNewerMessagesRef: { current: false },
+        setNewestLoadedAt: vi.fn(),
+        newestLoadedAtRef: { current: null },
+        setNewMessagesWhileScrolledUp: vi.fn(),
+        messageTailSnapshotRef: { current: { length: 0, lastId: null } },
+        groupStartMessageIdsRef: { current: new Set() },
+        hasInitialScrolled: { current: false },
+        initialHistoryBottomStabilized: { current: false },
+        suppressInitialBottomPinRef: { current: false },
+        initialTopMostItemIndexRef: { current: null },
+        normalizeMessage: (m: any) => m,
+        filterVisibleMessages: (list: any[]) => list,
+        getMessageCursor: (m?: Message) => m?.timestamp || null,
+        appendMessageToWindow: vi.fn(),
+        setSearchResults: vi.fn(),
+        setReplyingTo: vi.fn(),
+        setIsSubmittingReport: vi.fn(),
+        setReportError: vi.fn(),
+        setReportReason: vi.fn(),
+        setReportTargetMessage: vi.fn(),
+        setIsReportModalVisible: vi.fn(),
+        isNativeFilePickerOpenRef: { current: false },
+      })
+    );
+
+    const activeSocket = createdSockets[createdSockets.length - 1];
+    await act(async () => {
+      await activeSocket.onopen?.();
+    });
+    await act(async () => {
+      await activeSocket.onmessage?.({
+        data: JSON.stringify({
+          type: 'history',
+          data: [{ id: 'hist-1', type: 'text', text: 'Hello', timestamp: new Date().toISOString() }],
+        }),
+      });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(discardUploadSpy).toHaveBeenCalledWith('discarded-up-1');
+    expect(currentMessages.some((m) => m.id === 'discarded-up-1')).toBe(false);
+
+    restoreSpy.mockRestore();
+    discardUploadSpy.mockRestore();
     localStorage.clear();
   });
 });
