@@ -17,6 +17,7 @@ import {
   getPresenceActivityForFiles,
   extractFilesFromClipboard,
   reconcileUploadedMessageInList,
+  getDeletedForMeIds,
 } from '../utils';
 import { classifyUploadFile } from '../../shared/mediaTypes';
 import { transferManager } from '../TransferManager';
@@ -431,6 +432,7 @@ export function useChatComposer({
     fixedType?: Message['type'];
     revokeLocalBlobDelayMs?: number;
   }) => {
+    if (getDeletedForMeIds(userId).has(tempId)) return;
     if (uploadedFileData.id && preserveDuration) {
       setAudioDurationCache(uploadedFileData.id, preserveDuration);
       if (uploadedFileData.url) setAudioDurationCache(uploadedFileData.url, preserveDuration);
@@ -452,7 +454,7 @@ export function useChatComposer({
     };
     setMessages(prev => reconcileUploadedMessageInList(prev, tempId, finalMessage));
     if (replyingTo?.id === tempId) setReplyingTo(finalMessage);
-    const { localBlobUrl: _omittedBlob, ...broadcastPayload } = finalMessage;
+    const { localBlobUrl: _omittedBlob, preUploadId: _omittedPreId, ...broadcastPayload } = finalMessage as any;
     safeSend({ ...broadcastPayload, clientTempId: tempId, roomId });
     if (revokeLocalBlobDelayMs && message.localBlobUrl) {
       const blobToRevoke = message.localBlobUrl;
@@ -474,7 +476,7 @@ export function useChatComposer({
     logLabel: string,
     error: any
   ) => {
-    if (error?.message === 'Aborted') return;
+    if (error?.message === 'Aborted' || getDeletedForMeIds(userId).has(tempId)) return;
     console.error(logLabel, error);
     const errorText = error instanceof Error && error.message ? error.message : (typeof error === 'string' ? error : 'Upload failed');
     setMessages(prev => prev.map(m => m.id === tempId ? {
@@ -583,6 +585,7 @@ export function useChatComposer({
           id: tempId,
           clientTempId: tempId,
           localBlobUrl: fileUrl,
+          ...(usePre && pre?.uploadId ? { preUploadId: pre.uploadId } : {}),
           userId,
           username: userProfile?.username || '',
           type: fileType,
@@ -594,7 +597,7 @@ export function useChatComposer({
           timestamp: new Date().toISOString(),
           replyingTo: i === 0 ? replyContext : undefined,
           isUploading: true,
-        };
+        } as any;
 
         if (usePre && pre) {
           appendMessageToWindow(message);
@@ -603,6 +606,12 @@ export function useChatComposer({
 
           const resolveUploadedData = async () => {
             const uploadRes = pre.status === 'completed' && pre.result ? pre.result : await pre.promise;
+            if (getDeletedForMeIds(userId).has(tempId)) {
+              if (uploadRes?.isPreUpload && uploadRes?.id) {
+                void transferManager.discardPreUploads(roomId, apiBase, userId, [pre.uploadId], [uploadRes.id], false);
+              }
+              throw new Error('Aborted');
+            }
             if (!uploadRes?.isPreUpload) return uploadRes;
             return transferManager.commitPreUpload(uploadRes.id, roomId, apiBase, userId, {
               text: itemText,

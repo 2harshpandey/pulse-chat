@@ -347,7 +347,7 @@ describe('Voice Messaging System', () => {
             id: 'voice_reply_badge_1',
             userId: 'user_1',
             timestamp: new Date().toISOString(),
-            username: 'kh',
+            username: 'Alice',
             text: '',
             type: 'audio',
             duration: 131,
@@ -355,7 +355,7 @@ describe('Voice Messaging System', () => {
           }}
         />
       );
-      expect(screen.getByText('Replying to kh')).toBeDefined();
+      expect(screen.getByText('Replying to Alice')).toBeDefined();
       expect(screen.getByText('Voice Message')).toBeDefined();
       const badge = screen.getByTestId('quoted-audio-duration-badge');
       expect(badge).toBeDefined();
@@ -371,7 +371,7 @@ describe('Voice Messaging System', () => {
             id: 'voice_reply_badge_caption',
             userId: 'user_1',
             timestamp: new Date().toISOString(),
-            username: 'kh',
+            username: 'Alice',
             text: 'Voice note regarding design',
             type: 'audio',
             duration: 95,
@@ -379,7 +379,7 @@ describe('Voice Messaging System', () => {
           }}
         />
       );
-      expect(screen.getByText('Replying to kh')).toBeDefined();
+      expect(screen.getByText('Replying to Alice')).toBeDefined();
       expect(screen.getByText('Voice note regarding design')).toBeDefined();
       const badge = screen.getByTestId('quoted-audio-duration-badge');
       expect(badge).toBeDefined();
@@ -564,12 +564,12 @@ describe('Voice Messaging System', () => {
         id: 'msg_reply_2',
         userId: 'user_2',
         username: 'Bob',
-        text: 'yahi tha nah woh audio???',
+        text: 'Is this the audio clip???',
         type: 'text',
         timestamp: new Date().toISOString(),
         replyingTo: {
           id: 'voice_dynamic_target',
-          username: 'khushu',
+          username: 'Alice',
           text: 'Voice Message',
           type: 'audio',
           url: 'https://example.com/dynamic_voice.mp3',
@@ -609,7 +609,7 @@ describe('Voice Messaging System', () => {
         username: 'Alice',
         type: 'audio',
         url: 'https://example.com/audio.mp3',
-        text: 'aur doosra audio yeh raha',
+        text: 'Here is the second audio clip',
         duration: 15,
         timestamp: new Date().toISOString(),
       };
@@ -618,7 +618,7 @@ describe('Voice Messaging System', () => {
         <AudioMessagePlayer msg={mockMessageWithCaption} sender="me" isSelectModeActive={false} />
       );
 
-      expect(getByText('aur doosra audio yeh raha')).toBeDefined();
+      expect(getByText('Here is the second audio clip')).toBeDefined();
       expect(container.querySelector('[title="Voice message"]')).toBeDefined();
       expect(container.querySelector('[aria-label="Seek audio position"]')).toBeDefined();
     });

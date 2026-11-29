@@ -181,12 +181,12 @@ const clearAllPins = async (wss, roomId) => {
  */
 const handlePinMessage = async ({ ws, parsedMessage, broadcastPinnedMessages: _broadcastPinnedMessages, loadPinnedMessages: _loadPinnedMessages, broadcastToAdmins }) => {
   logger.info(`Received pin_message:`, parsedMessage);
-  if (!ws.isAdmin) {
+  const roomId = ws.roomId || 'me';
+  if (!ws.isAdmin || (ws.adminRoomId && ws.adminRoomId !== roomId)) {
     logger.warn('Pin failed: not an admin');
     return;
   }
   const { messageId, durationMs, replaceOldest } = parsedMessage;
-  const roomId = ws.roomId || 'me';
   try {
     let targetMsgId = messageId;
     if (mongoose.Types.ObjectId.isValid(messageId)) {
@@ -269,9 +269,9 @@ const handlePinMessage = async ({ ws, parsedMessage, broadcastPinnedMessages: _b
  * Handle unpin_message action (admins only).
  */
 const handleUnpinMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins }) => {
-  if (!ws.isAdmin) return;
-  const { messageId } = parsedMessage;
   const roomId = ws.roomId || 'me';
+  if (!ws.isAdmin || (ws.adminRoomId && ws.adminRoomId !== roomId)) return;
+  const { messageId } = parsedMessage;
   try {
     let targetMsgId = messageId;
     if (mongoose.Types.ObjectId.isValid(messageId)) {

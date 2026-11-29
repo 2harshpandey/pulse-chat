@@ -24,7 +24,7 @@ if (typeof window !== 'undefined') {
 
 describe('Media Viewer Side Panel and Tab Switching', () => {
   const mockOnlineUsers = [
-    { userId: 'u1', username: 'Harsh' },
+    { userId: 'u1', username: 'Bob' },
     { userId: 'u2', username: 'Alice' },
   ];
 
@@ -57,7 +57,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
     expect(mediaTab.getAttribute('aria-selected')).toBe('false');
 
     expect(screen.getByText('Online (2)')).toBeDefined();
-    expect(screen.getByText(/Harsh \(You\)/i)).toBeDefined();
+    expect(screen.getByText(/Bob \(You\)/i)).toBeDefined();
     expect(screen.getByText('Alice')).toBeDefined();
   });
 
@@ -218,7 +218,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         url: 'https://res.cloudinary.com/test/image/upload/v1/pic1.jpg',
         originalName: 'holiday.jpg',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         createdAt: '2026-11-15T10:00:00.000Z',
       },
       {
@@ -282,7 +282,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         url: 'https://res.cloudinary.com/test/image/upload/v1/pic1.jpg',
         originalName: 'holiday.jpg',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         createdAt: '2026-11-15T10:00:00.000Z',
       },
     ];
@@ -317,7 +317,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         url: 'https://res.cloudinary.com/test/image/upload/v1/pic1.jpg',
         originalName: 'holiday.jpg',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         createdAt: '2026-11-15T10:00:00.000Z',
       },
     ];
@@ -352,7 +352,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         type: 'text',
         text: 'Check this: https://example.com/page.',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         createdAt: '2026-11-15T10:00:00.000Z',
       },
     ];
@@ -388,7 +388,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         originalName: 'notes.pdf',
         url: 'https://res.cloudinary.com/test/raw/upload/v1/notes.pdf',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         size: 1024 * 500,
         createdAt: '2026-11-15T10:00:00.000Z',
       },
@@ -433,7 +433,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         url: 'https://res.cloudinary.com/test/image/upload/v1/hist1.jpg',
         originalName: 'historical_vacation.jpg',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         timestamp: '2026-11-10T10:00:00.000Z',
         createdAt: '2026-11-10T10:00:00.000Z',
         text: 'Old photo from last week',
@@ -458,7 +458,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         type: 'text',
         text: 'Hey are you there?',
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         timestamp: '2026-11-15T18:00:00.000Z',
         createdAt: '2026-11-15T18:00:00.000Z',
       },
@@ -495,7 +495,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
 
     // Header counter and sender should be rendered
     expect(screen.getByText('1 / 2')).toBeDefined();
-    expect(screen.getByText(/Harsh/)).toBeDefined();
+    expect(screen.getByText(/Bob/)).toBeDefined();
   });
 
   it('automatically centers the active thumbnail in the bottom filmstrip', async () => {
@@ -508,7 +508,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
       url: `https://res.cloudinary.com/test/image/upload/v1/pic${i + 1}.jpg`,
       originalName: `photo_${i + 1}.jpg`,
       userId: 'u1',
-      username: 'Harsh',
+      username: 'Bob',
       timestamp: '2026-11-15T10:00:00.000Z',
       createdAt: '2026-11-15T10:00:00.000Z',
       sender: 'u1',
@@ -741,7 +741,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         {
           id: 'false-awww-1',
           type: 'text',
-          text: 'Awwww... Toh aao mummy...',
+          text: 'Awwww... Welcome back...',
           createdAt: '2026-10-28T10:00:00.000Z',
         },
         {
@@ -771,7 +771,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         {
           id: 'valid-bare-link-6',
           type: 'text',
-          text: 'Check rebrand.ly/harshphotos now',
+          text: 'Check rebrand.ly/examplephotos now',
           createdAt: '2026-10-27T10:00:00.000Z',
         },
       ];
@@ -821,7 +821,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         fireEvent.click(screen.getByTitle('Open rebrand.ly'));
       });
       expect(windowOpenSpy).toHaveBeenCalledWith(
-        'https://rebrand.ly/harshphotos',
+        'https://rebrand.ly/examplephotos',
         '_blank',
         'noopener,noreferrer'
       );
@@ -962,7 +962,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
           type: 'text',
           text: 'Hello there',
           userId: 'u1',
-          username: 'Harsh',
+          username: 'Bob',
           timestamp: '2026-11-28T10:00:00.000Z',
         },
       ];
@@ -979,7 +979,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         const chatContainerRef = React.useRef<HTMLDivElement | null>(null);
         const reactions = useChatReactions({
           userId: 'u1',
-          userProfile: { userId: 'u1', username: 'Harsh', roomId: 'test-room' } as any,
+          userProfile: { userId: 'u1', username: 'Bob', roomId: 'test-room' } as any,
           roomId: 'test-room',
           ws: wsRef as any,
           setMessages: setMessages as any,
@@ -1069,7 +1069,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
             data: {
               id: 'old-photo-42',
               reactions: {
-                '👍': [{ userId: 'u1', username: 'Harsh' }],
+                '👍': [{ userId: 'u1', username: 'Bob' }],
                 '😂': [{ userId: 'u2', username: 'Alice' }],
               },
             },
@@ -1088,7 +1088,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         {
           id: 'p1',
           userId: 'u1',
-          username: 'Harsh',
+          username: 'Bob',
           type: 'image',
           url: 'https://res.cloudinary.com/demo/image/upload/p1.jpg',
           originalName: 'p1.jpg',
@@ -1097,7 +1097,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         {
           id: 'p2',
           userId: 'u1',
-          username: 'Harsh',
+          username: 'Bob',
           type: 'image',
           url: 'https://res.cloudinary.com/demo/image/upload/p2.jpg',
           originalName: 'p2.jpg',
@@ -1106,7 +1106,7 @@ describe('Media Viewer Side Panel and Tab Switching', () => {
         {
           id: 'p3',
           userId: 'u1',
-          username: 'Harsh',
+          username: 'Bob',
           type: 'image',
           url: 'https://res.cloudinary.com/demo/image/upload/p3.jpg',
           originalName: 'p3.jpg',

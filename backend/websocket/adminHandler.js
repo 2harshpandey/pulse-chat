@@ -19,6 +19,7 @@ const {
  */
 const setupAdmin = (ws, roomId, adminClients, loggedInUsers, onlineUsers, broadcastToAdmins, loadPinnedMessages) => {
   ws.isAdmin = true;
+  ws.adminRoomId = roomId;
   ws.roomId = roomId;
   ws.userId = ws.userId || 'admin';
   ws.username = ws.username || 'Admin';
@@ -26,7 +27,7 @@ const setupAdmin = (ws, roomId, adminClients, loggedInUsers, onlineUsers, broadc
   logger.info(`An admin client authenticated and connected to room ${roomId}!`);
   logger.info(`Online users snapshot for admin (room ${roomId}): ${onlineUsers.size} user(s)`);
   broadcastToAdmins(roomId, 'activity', `An admin client connected to admin channel.`);
-  User.find({ roomId }).select('-sessionToken -sessionTokenHash').sort({ lastSeen: -1 }).limit(500).lean().then(allDbUsers => {
+  User.find({ roomId }).select('-sessionToken -sessionTokenHash -sessionTokenHashes').sort({ lastSeen: -1 }).limit(500).lean().then(allDbUsers => {
     if (ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'users', data: allDbUsers }));
     }

@@ -47,7 +47,7 @@ describe('GET /api/media/gallery reactions projection and sanitization', () => {
 
   it('selects and returns sanitized reactions on media gallery items', async () => {
     const rawReactions = Object.create(null);
-    rawReactions['❤️'] = [{ userId: 'u1', username: 'Harsh' }];
+    rawReactions['❤️'] = [{ userId: 'u1', username: 'Bob' }];
     rawReactions['👍'] = [{ userId: 'u2', username: 'Alice', isAlbum: true }];
     rawReactions.__proto__ = [{ userId: 'bad', username: 'Bad' }];
 
@@ -59,7 +59,7 @@ describe('GET /api/media/gallery reactions projection and sanitization', () => {
         originalName: 'p99.jpg',
         createdAt: new Date('2026-11-20T10:00:00.000Z'),
         userId: 'u1',
-        username: 'Harsh',
+        username: 'Bob',
         reactions: rawReactions,
       },
     ];
@@ -89,7 +89,7 @@ describe('GET /api/media/gallery reactions projection and sanitization', () => {
     assert.ok(selectedFields.some((s) => s.includes('reactions')));
     assert.strictEqual(body.items.length, 1);
     assert.deepStrictEqual(body.items[0].reactions, {
-      '❤️': [{ userId: 'u1', username: 'Harsh' }],
+      '❤️': [{ userId: 'u1', username: 'Bob' }],
       '👍': [{ userId: 'u2', username: 'Alice', isAlbum: true }],
     });
   });

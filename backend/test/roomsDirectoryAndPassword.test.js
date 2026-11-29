@@ -71,7 +71,7 @@ describe('Public Rooms Directory Active ID & Admin Join Password Validation', ()
     };
 
     const roomState = getRoomState('orig_hex_id_1');
-    roomState.onlineUsers.set('user-1', { username: 'Harsh' });
+    roomState.onlineUsers.set('user-1', { username: 'Alice' });
 
     Room.find = () => ({
       sort: () => ({

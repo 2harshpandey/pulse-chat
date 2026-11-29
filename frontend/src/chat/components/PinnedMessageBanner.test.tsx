@@ -158,7 +158,7 @@ describe('PinnedMessageBanner', () => {
       {
         id: '1782315628560',
         _id: '6a3bfa6ce17bc885af7e8a4e',
-        text: 'rebrand.ly/harshphotos',
+        text: 'rebrand.ly/examplephotos',
         type: 'text',
       },
     ];
@@ -172,7 +172,7 @@ describe('PinnedMessageBanner', () => {
       />
     );
 
-    const banner = screen.getByText('rebrand.ly/harshphotos');
+    const banner = screen.getByText('rebrand.ly/examplephotos');
     banner.click();
     expect(handleClick).toHaveBeenCalledTimes(1);
   });

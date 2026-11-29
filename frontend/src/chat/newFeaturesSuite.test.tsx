@@ -328,7 +328,7 @@ describe('New Chat Features Test Suite', () => {
       {
         id: 'msg-photo-1',
         userId: 'user1',
-        username: 'Harsh',
+        username: 'Alice',
         type: 'image',
         url: 'https://example.com/photo1.jpg',
         originalName: 'photo1.jpg',
@@ -337,7 +337,7 @@ describe('New Chat Features Test Suite', () => {
       {
         id: 'msg-photo-2',
         userId: 'user2',
-        username: 'Sadhana',
+        username: 'Bob',
         type: 'image',
         url: 'https://example.com/photo2.jpg',
         originalName: 'photo2.jpg',

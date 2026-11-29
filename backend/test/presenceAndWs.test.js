@@ -1,7 +1,18 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 const { getRoomState, deleteRoomState } = require('../state');
-const { handleSocketClose } = require('../websocket/presenceHandler');
+const {
+  handleSocketClose,
+  handleUserLogout,
+  handleStartTyping,
+  handleStopTyping,
+  handleFilePickerOpen,
+  handleFilePickerClose,
+} = require('../websocket/presenceHandler');
+const { handleReportUser } = require('../websocket/reportHandler');
+const { generateSessionToken, hashSessionToken } = require('../security');
+const User = require('../models/user');
+const UserReport = require('../models/userReport');
 
 describe('WebSocket Presence & Disconnect Grace Handling', () => {
   it('expires heartbeat-terminated dead sockets rapidly (1.5s) instead of holding 10s+ in onlineUsers', async () => {
@@ -69,5 +80,146 @@ describe('WebSocket Presence & Disconnect Grace Handling', () => {
     const timer = roomState.pendingDisconnects.get('user-1');
     clearTimeout(timer);
     deleteRoomState(roomId);
+  });
+
+  it('rejects typing, file-picker grace, and user reports when session token is invalid or revoked after logout', async () => {
+    const roomId = 'test-room-session-enforcement';
+    const roomState = getRoomState(roomId);
+    const userId = 'user-session-1';
+    const token = generateSessionToken(userId, roomId);
+    roomState.loggedInUsers.set(userId, {
+      userId,
+      username: 'Alice',
+      sessionToken: token,
+      sessionTokenHash: hashSessionToken(token),
+      sessionTokens: new Set([token]),
+    });
+    roomState.onlineUsers.set(userId, { userId, username: 'Alice' });
+
+    const origUserUpdateOne = User.updateOne;
+    const origUserFindOne = User.findOne;
+    const origReportCreate = UserReport.create;
+    User.updateOne = async () => ({});
+    User.findOne = () => ({ lean: async () => null });
+    let reportCreated = false;
+    UserReport.create = async () => {
+      reportCreated = true;
+      return { toObject: () => ({ _id: 'rep-1' }) };
+    };
+
+    try {
+      const sent = [];
+      let closed = false;
+      let terminated = false;
+      const ws = {
+        userId,
+        username: 'Alice',
+        roomId,
+        sessionToken: token,
+        readyState: 1,
+        send: (payload) => sent.push(JSON.parse(payload)),
+        close: () => { closed = true; },
+        terminate: () => { terminated = true; },
+      };
+
+      // Valid session can start/stop typing and open/close file picker
+      await handleStartTyping({ ws, parsedMessage: { activity: 'typing' }, _broadcastOnlineUsers: () => {} });
+      assert.strictEqual(roomState.typingUsers.get(userId), 'typing');
+      await handleStopTyping({ ws, _broadcastOnlineUsers: () => {} });
+      assert.strictEqual(roomState.typingUsers.has(userId), false);
+
+      await handleFilePickerOpen({ ws, parsedMessage: { ttlMs: 30000 } });
+      assert.strictEqual(roomState.filePickerPresenceGrace.has(userId), true);
+      await handleFilePickerClose({ ws });
+      assert.strictEqual(roomState.filePickerPresenceGrace.has(userId), false);
+
+      // Logout clears socket identity and revokes session
+      await handleUserLogout({
+        ws,
+        parsedMessage: { userId },
+        wss: { clients: new Set([ws]) },
+        broadcastToAdmins: () => {},
+        _broadcast: () => {},
+        _broadcastOnlineUsers: () => {},
+      });
+
+      assert.strictEqual(ws.userId, null);
+      assert.strictEqual(ws.roomId, null);
+      assert.strictEqual(ws.sessionToken, null);
+      await new Promise((r) => setTimeout(r, 80));
+      assert.strictEqual(closed, true);
+
+      // Even if a forged socket retains userId/roomId with a stale/revoked token, handlers must reject it
+      const staleWs = {
+        userId,
+        username: 'Alice',
+        roomId,
+        sessionToken: token,
+        readyState: 1,
+        send: (payload) => sent.push(JSON.parse(payload)),
+        terminate: () => { terminated = true; },
+      };
+
+      await handleStartTyping({ ws: staleWs, parsedMessage: { activity: 'typing' }, _broadcastOnlineUsers: () => {} });
+      await handleFilePickerOpen({ ws: staleWs, parsedMessage: { ttlMs: 30000 } });
+      await handleReportUser({
+        ws: staleWs,
+        parsedMessage: { reportedUserId: 'victim-1', reason: 'Spamming chat messages' },
+        broadcastToAdmins: () => {},
+      });
+
+      assert.strictEqual(roomState.typingUsers.has(userId), false);
+      assert.strictEqual(roomState.filePickerPresenceGrace.has(userId), false);
+      assert.strictEqual(reportCreated, false);
+      assert.strictEqual(terminated, true);
+      assert.ok(sent.some((m) => m.type === 'force_logout'));
+
+      // Concurrent double user_logout must only emit one leave notification
+      const user2 = 'user-session-2';
+      const token2 = generateSessionToken(user2, roomId);
+      roomState.loggedInUsers.set(user2, {
+        userId: user2,
+        username: 'Bob',
+        sessionToken: token2,
+        sessionTokenHash: hashSessionToken(token2),
+        sessionTokens: new Set([token2]),
+      });
+      roomState.onlineUsers.set(user2, { userId: user2, username: 'Bob' });
+      const leaveBroadcasts = [];
+      const ws2 = {
+        userId: user2,
+        username: 'Bob',
+        roomId,
+        sessionToken: token2,
+        readyState: 1,
+        send: () => {},
+        close: () => {},
+      };
+      await Promise.all([
+        handleUserLogout({
+          ws: ws2,
+          parsedMessage: { userId: user2 },
+          wss: { clients: new Set([ws2]) },
+          broadcastToAdmins: () => {},
+          _broadcast: (_rId, payload) => leaveBroadcasts.push(payload),
+          _broadcastOnlineUsers: () => {},
+        }),
+        handleUserLogout({
+          ws: ws2,
+          parsedMessage: { userId: user2 },
+          wss: { clients: new Set([ws2]) },
+          broadcastToAdmins: () => {},
+          _broadcast: (_rId, payload) => leaveBroadcasts.push(payload),
+          _broadcastOnlineUsers: () => {},
+        }),
+      ]);
+      assert.strictEqual(leaveBroadcasts.length, 1);
+      assert.strictEqual(leaveBroadcasts[0].text, 'Bob has left the chat.');
+    } finally {
+      User.updateOne = origUserUpdateOne;
+      User.findOne = origUserFindOne;
+      UserReport.create = origReportCreate;
+      deleteRoomState(roomId);
+    }
   });
 });

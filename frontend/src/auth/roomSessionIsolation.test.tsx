@@ -43,11 +43,11 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
   });
 
   it('preserves /me session token, userId, and login when visiting a nonexistent room like /room/fgdgrtggd', async () => {
-    const meUserId = 'u_harsh_original_123';
+    const meUserId = 'u_me_original_123';
     const meToken = `pls.${encodePayload({ userId: meUserId, roomId: 'me', iat: Date.now() })}.sig_me`;
 
-    localStorage.setItem('pulseUsername', 'Harsh');
-    localStorage.setItem('pulseUsername_me', 'Harsh');
+    localStorage.setItem('pulseUsername', 'Alice');
+    localStorage.setItem('pulseUsername_me', 'Alice');
     localStorage.setItem('pulseRoomId', 'me');
     setUserIdForRoom(meUserId, 'me');
     setSessionToken(meToken, 'me');
@@ -87,7 +87,7 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
     expect(wsConstructorSpy).not.toHaveBeenCalled();
     expect(getSessionToken('me')).toBe(meToken);
     expect(localStorage.getItem('pulseRoomId')).toBe('me');
-    expect(localStorage.getItem('pulseUsername')).toBe('Harsh');
+    expect(localStorage.getItem('pulseUsername')).toBe('Alice');
     expect(localStorage.getItem('pulseUserId')).toBe(meUserId);
 
     rInvalid.unmount();
@@ -96,7 +96,7 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
     const restoredProfile = getStoredRoomProfile('me');
     expect(restoredProfile).toEqual({
       userId: meUserId,
-      username: 'Harsh',
+      username: 'Alice',
       roomId: 'me',
     });
   });
@@ -106,9 +106,9 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
     const meToken = `pls.${encodePayload({ userId: meUserId, roomId: 'me', iat: Date.now() })}.sig_me`;
     const otherToken = `pls.${encodePayload({ userId: 'u_other_111', roomId: 'other_room', iat: Date.now() })}.sig_other`;
 
-    localStorage.setItem('pulseUsername', 'Harsh');
-    localStorage.setItem('pulseUsername_me', 'Harsh');
-    localStorage.setItem('pulseUsername_other_room', 'Harsh');
+    localStorage.setItem('pulseUsername', 'Alice');
+    localStorage.setItem('pulseUsername_me', 'Alice');
+    localStorage.setItem('pulseUsername_other_room', 'Alice');
     setUserIdForRoom(meUserId, 'me');
     setSessionToken(meToken, 'me');
     setSessionToken(otherToken, 'other_room');
@@ -121,7 +121,7 @@ describe('Room Session Isolation & Nonexistent Room Navigation', () => {
     // /me profile still restores with exact original userId and username
     expect(getStoredRoomProfile('me')).toEqual({
       userId: meUserId,
-      username: 'Harsh',
+      username: 'Alice',
       roomId: 'me',
     });
 

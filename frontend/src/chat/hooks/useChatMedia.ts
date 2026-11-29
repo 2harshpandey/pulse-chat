@@ -13,6 +13,7 @@ import {
   revokeBlobUrl,
   inferMimeTypeFromUrl,
   addDeletedForMeIds,
+  getDeletedForMeIds,
 } from '../utils';
 import { getCachedMediaBlob, setCachedMediaBlob, removeCachedMediaBlob } from '../../mediaCache';
 import { transferManager, cleanupDiscardedUploads } from '../TransferManager';
@@ -705,6 +706,7 @@ export function useChatMedia({
 
   const handleResumeUpload = useCallback(
     (messageId: string) => {
+      if (getDeletedForMeIds(userId).has(messageId)) return;
       const targetMessage = messagesRef.current.find((m) => m.id === messageId);
       const activity: PresenceActivity =
         targetMessage?.type === 'audio'
@@ -732,7 +734,7 @@ export function useChatMedia({
           );
         })
         .then((uploadedFileData) => {
-          if (!uploadedFileData) return;
+          if (!uploadedFileData || getDeletedForMeIds(userId).has(messageId)) return;
           const baseMessage = targetMessage || ({ id: messageId, userId, username: '', text: '', type: 'file', timestamp: new Date().toISOString() } as Message);
           const finalMessage: Message = {
             ...baseMessage,
@@ -742,7 +744,7 @@ export function useChatMedia({
             id: uploadedFileData.id,
           };
           setMessages((prev) => reconcileUploadedMessageInList(prev, messageId, finalMessage));
-          const { localBlobUrl: _omittedBlob, ...broadcastPayload } = finalMessage as any;
+          const { localBlobUrl: _omittedBlob, preUploadId: _omittedPreId, ...broadcastPayload } = finalMessage as any;
           const wsPayload = { ...broadcastPayload, clientTempId: messageId, roomId };
           if (safeSend) {
             safeSend(wsPayload);

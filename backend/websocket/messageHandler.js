@@ -8,7 +8,7 @@ const Message = require('../models/message');
 const MessageEvent = require('../models/messageEvent');
 const { toClientMessage, toPublicClientMessage } = require('../middleware');
 const { isTrustedMediaUrl } = require('../security');
-const { verifyActiveSessionToken } = require('../sessionService');
+const { verifyActiveSessionToken, isSocketSessionValid } = require('../sessionService');
 const { markRepliesAsDeleted } = require('../roomAccess');
 const { normalizeReactionEmoji, filterValidReactions, toReactionMap } = require('../reactions');
 const { getRoomState } = require('../state');
@@ -53,29 +53,7 @@ const buildSafeReplyingTo = (rt) => {
   return safe;
 };
 
-/**
- * Validate the WebSocket's session token against the active room state, HMAC signature,
- * and persisted session token hashes.
- */
-const isSocketSessionValid = async (ws, roomId) => {
-  if (ws.isAdmin) return true;
-  const userId = ws.userId;
-  if (!userId || !ws.sessionToken || typeof ws.sessionToken !== 'string') return false;
-
-  const result = await verifyActiveSessionToken({
-    roomId,
-    rawRoomId: roomId,
-    userId,
-    sessionToken: ws.sessionToken,
-    roomState: getRoomState(roomId),
-    ip: ws.clientIp || '',
-    userAgent: ws.clientUa || '',
-    fallbackUsername: ws.username || 'User',
-    hydrateIfMissing: true,
-    preserveTimestampSession: false,
-  });
-  return result.valid;
-};
+// Session validation helper moved to ../sessionService (isSocketSessionValid)
 
 /**
  * Handle reaction addition/toggle.
@@ -90,7 +68,7 @@ const handleReact = async ({ ws, parsedMessage, wss, broadcastToAdmins }) => {
     return;
   }
 
-  if (!(await isSocketSessionValid(ws, roomId))) {
+  if (!(await isSocketSessionValid(ws, roomId)) || !ws.userId || !ws.roomId || (!ws.isAdmin && !ws.sessionToken)) {
     logger.warn(`Rejected reaction from socket with invalid session token (userId: ${userId})`);
     ws.send(JSON.stringify({ type: 'force_logout', message: 'Invalid session token. Please log in again.' }));
     ws.terminate();
@@ -199,7 +177,8 @@ const handleEdit = async ({ ws, parsedMessage, wss, broadcastToAdmins }) => {
   const isSessionValid = await isSocketSessionValid(ws, roomId);
 
   const isAuthor = Boolean(isSessionValid && ws.userId && (msg.userId === ws.userId || msg.sender === ws.userId));
-  if (!isAuthor && !ws.isAdmin) {
+  const isRoomAdmin = Boolean(ws.isAdmin && (!ws.adminRoomId || ws.adminRoomId === roomId));
+  if (!isAuthor && !isRoomAdmin) {
     logger.warn(`Unauthorized edit attempt: user ${ws.userId} tried to edit message ${messageId} in room ${roomId}`);
     ws.send(JSON.stringify({ type: 'error', message: 'You are not authorized to edit this message.' }));
     return;
@@ -298,7 +277,8 @@ const handleDeleteForEveryone = async ({ ws, parsedMessage, wss, broadcastToAdmi
     const isSessionValid = await isSocketSessionValid(ws, roomId);
 
     const isAuthor = Boolean(isSessionValid && ws.userId && (originalMessage.userId === ws.userId || originalMessage.sender === ws.userId));
-    if (!isAuthor && !ws.isAdmin) {
+    const isRoomAdmin = Boolean(ws.isAdmin && (!ws.adminRoomId || ws.adminRoomId === roomId));
+    if (!isAuthor && !isRoomAdmin) {
       logger.warn(`Unauthorized delete_for_everyone attempt: user ${ws.userId} tried to delete message ${messageId} in room ${roomId}`);
       ws.send(JSON.stringify({ type: 'error', message: 'You are not authorized to delete this message.' }));
       return;
@@ -426,15 +406,6 @@ const handleDeleteForEveryone = async ({ ws, parsedMessage, wss, broadcastToAdmi
 const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _broadcastOnlineUsers }) => {
   const roomId = ws.roomId || 'me';
   const roomState = getRoomState(roomId);
-  const { typingUsers } = roomState;
-  if (ws.userId && typingUsers.has(ws.userId)) {
-    typingUsers.delete(ws.userId);
-    if (roomState.typingTimeouts && roomState.typingTimeouts.has(ws.userId)) {
-      clearTimeout(roomState.typingTimeouts.get(ws.userId));
-      roomState.typingTimeouts.delete(ws.userId);
-    }
-    _broadcastOnlineUsers(roomId);
-  }
 
   // Rate limiter: prevent message flooding (max 30 messages per 5s window per socket)
   const now = Date.now();
@@ -449,11 +420,22 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
   }
   ws.messageRateTimestamps.push(now);
 
-  if (!(await isSocketSessionValid(ws, roomId))) {
+  if (!(await isSocketSessionValid(ws, roomId)) || !ws.userId || !ws.roomId || (!ws.isAdmin && !ws.sessionToken)) {
     logger.warn(`Rejected new message from socket with invalid session token (userId: ${ws.userId})`);
     ws.send(JSON.stringify({ type: 'force_logout', message: 'Invalid session token. Please log in again.' }));
     ws.terminate();
     return;
+  }
+
+  ws._typingSeq = (ws._typingSeq || 0) + 1;
+  const { typingUsers } = roomState;
+  if (ws.userId && typingUsers.has(ws.userId)) {
+    typingUsers.delete(ws.userId);
+    if (roomState.typingTimeouts && roomState.typingTimeouts.has(ws.userId)) {
+      clearTimeout(roomState.typingTimeouts.get(ws.userId));
+      roomState.typingTimeouts.delete(ws.userId);
+    }
+    _broadcastOnlineUsers(roomId);
   }
 
   if (parsedMessage?.type === 'client_diagnostic') {

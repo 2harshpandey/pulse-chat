@@ -1,6 +1,7 @@
 'use strict';
 
 const User = require('./models/user');
+const { getRoomState } = require('./state');
 const {
   timingSafeEqualStr,
   verifySignedSessionToken,
@@ -200,8 +201,36 @@ const verifyActiveSessionToken = async ({
   }
 };
 
+/**
+ * Validate a WebSocket's session token against the active room state, HMAC signature,
+ * and persisted session token hashes.
+ */
+const isSocketSessionValid = async (ws, roomId) => {
+  if (!ws) return false;
+  if (ws.isAdmin) {
+    return !ws.adminRoomId || ws.adminRoomId === roomId;
+  }
+  const userId = ws.userId;
+  if (!userId || !ws.sessionToken || typeof ws.sessionToken !== 'string') return false;
+
+  const result = await verifyActiveSessionToken({
+    roomId,
+    rawRoomId: roomId,
+    userId,
+    sessionToken: ws.sessionToken,
+    roomState: getRoomState(roomId),
+    ip: ws.clientIp || '',
+    userAgent: ws.clientUa || '',
+    fallbackUsername: ws.username || 'User',
+    hydrateIfMissing: true,
+    preserveTimestampSession: false,
+  });
+  return result.valid;
+};
+
 module.exports = {
   doesTokenMatchInMemorySession,
   hydrateInMemorySession,
   verifyActiveSessionToken,
+  isSocketSessionValid,
 };

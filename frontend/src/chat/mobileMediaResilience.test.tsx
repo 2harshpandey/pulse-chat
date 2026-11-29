@@ -292,7 +292,7 @@ describe('Mobile Media Upload & Reconnect Resilience', () => {
         type: 'text',
         text: 'Old message from Nov 19',
         userId: 'user-other',
-        username: 'Khushi',
+        username: 'Alice',
         timestamp: '2026-11-19T20:35:00.000Z',
       } as any,
       // Genuine in-flight local optimistic text message (not yet assigned server _id)

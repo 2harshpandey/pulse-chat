@@ -610,15 +610,18 @@ module.exports = (wss, broadcasts) => {
           let uploaded;
           try {
             uploaded = await uploadFileStreamToCloudinary(tmpPath, fileMime, safeName);
-            try {
-              await fs.promises.unlink(tmpPath);
-            } catch (e) {
-              logger.error(`Failed to delete temp file ${tmpPath}:`, e);
-            }
           } catch (uploadError) {
             logger.error('Failed to stream full file to Cloudinary:', uploadError);
             trackUploadEnd(scopeHash, safeUploadId, chunkClientIp);
             return res.status(502).json({ error: `Upload to storage failed: ${uploadError.message}` });
+          } finally {
+            try {
+              await fs.promises.unlink(tmpPath);
+            } catch (e) {
+              if (e?.code !== 'ENOENT') {
+                logger.error(`Failed to delete temp file ${tmpPath}:`, e);
+              }
+            }
           }
 
           trackUploadEnd(scopeHash, safeUploadId, chunkClientIp);

@@ -666,7 +666,7 @@ export const transferManager = new TransferManager();
  */
 export function cleanupDiscardedUploads(
   messageIds: string[],
-  messages: Array<{ id?: string; clientTempId?: string; url?: string; localBlobUrl?: string; isUploading?: boolean; uploadError?: boolean }>,
+  messages: Array<{ id?: string; clientTempId?: string; preUploadId?: string; url?: string; localBlobUrl?: string; isUploading?: boolean; uploadError?: boolean }>,
   options: { roomId: string; userId: string; apiBase?: string }
 ): string[] {
   const { roomId, userId, apiBase = resolveApiBaseUrl() } = options;
@@ -680,13 +680,13 @@ export function cleanupDiscardedUploads(
     if (!isUpload) continue;
 
     uploadIdsToDiscard.push(id);
-    if (msg?.clientTempId && msg.clientTempId !== id) {
-      uploadIdsToDiscard.push(msg.clientTempId);
-    }
-
     transferManager.discardUpload(id);
-    if (msg?.clientTempId && msg.clientTempId !== id) {
-      transferManager.discardUpload(msg.clientTempId);
+
+    for (const aliasId of [msg?.clientTempId, msg?.preUploadId]) {
+      if (aliasId && aliasId !== id) {
+        uploadIdsToDiscard.push(aliasId);
+        transferManager.discardUpload(aliasId);
+      }
     }
 
     for (const candidateUrl of [msg?.url, msg?.localBlobUrl]) {

@@ -11,7 +11,7 @@ describe('renderMessage URL detection and normalization', () => {
   });
 
   it('detects web.whatsapp.com inside conversational sentences', () => {
-    const text = 'tumhe browser mein web.whatsapp.com pe login karke wahan se pic download karni hogi';
+    const text = 'Please open web.whatsapp.com in your browser and log in to download the photo';
     const firstUrl = detectFirstUrl(text);
     expect(firstUrl).toBe('https://web.whatsapp.com');
 
@@ -29,7 +29,7 @@ describe('renderMessage URL detection and normalization', () => {
   it('handles deep subdomains and regional ccTLDs', () => {
     expect(normalizeUrl('maps.google.co.in')?.href).toBe('https://maps.google.co.in');
     expect(normalizeUrl('sub1.sub2.sub3.example.com')?.href).toBe('https://sub1.sub2.sub3.example.com');
-    expect(normalizeUrl('rebrand.ly/harshphotos')?.href).toBe('https://rebrand.ly/harshphotos');
+    expect(normalizeUrl('rebrand.ly/examplephotos')?.href).toBe('https://rebrand.ly/examplephotos');
     expect(normalizeUrl('pulsechat.tech/me')?.href).toBe('https://pulsechat.tech/me');
   });
 
@@ -59,7 +59,7 @@ describe('renderMessage URL detection and normalization', () => {
     const text3 = 'Contact user@www.google.com for details';
     expect(detectFirstUrl(text3)).toBeNull();
 
-    expect(detectFirstUrl('Awwww... Toh aao mummy...')).toBeNull();
+    expect(detectFirstUrl('Awwww... Welcome back...')).toBeNull();
     expect(detectFirstUrl('Wowwww.... That is nice')).toBeNull();
     expect(detectFirstUrl('www...')).toBeNull();
     expect(detectFirstUrl('www.')).toBeNull();
@@ -201,25 +201,25 @@ describe('Emoji sequence parsing and wrapEmojis', () => {
   it('wrapEmojis does not split light skin tone modifier into separate net/swatch span', async () => {
     const { wrapEmojis } = await import('./utils');
 
-    const result = wrapEmojis('Chupppp 🤦🏻', false);
-    // Should produce 2 parts: 'Chupppp ' string and 1 <span> containing '🤦🏻'
+    const result = wrapEmojis('Quiettt 🤦🏻', false);
+    // Should produce 2 parts: 'Quiettt ' string and 1 <span> containing '🤦🏻'
     expect(result).toHaveLength(2);
-    expect(result[0]).toBe('Chupppp ');
+    expect(result[0]).toBe('Quiettt ');
 
     const span = result[1] as ReactElement;
     expect(span.props.className).toBe('emoji-inline');
     expect(span.props.children).toBe('🤦🏻');
   });
 
-  it('wrapEmojis handles messages with multiple skin-tone emojis from real user chat transcripts', async () => {
+  it('wrapEmojis handles messages with multiple skin-tone emojis in a sentence', async () => {
     const { wrapEmojis } = await import('./utils');
 
-    const text = 'Hey bhagwan... Tum pagal ho jao usi ke peeche 🤦🏻🤦🏻';
+    const text = 'Oh goodness... Look at this funny reaction 🤦🏻🤦🏻';
     const result = wrapEmojis(text, false);
 
     // Text + emoji 1 + emoji 2
     expect(result).toHaveLength(3);
-    expect(result[0]).toBe('Hey bhagwan... Tum pagal ho jao usi ke peeche ');
+    expect(result[0]).toBe('Oh goodness... Look at this funny reaction ');
     expect((result[1] as ReactElement).props.children).toBe('🤦🏻');
     expect((result[2] as ReactElement).props.children).toBe('🤦🏻');
   });

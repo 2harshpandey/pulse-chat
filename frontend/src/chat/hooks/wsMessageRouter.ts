@@ -187,23 +187,30 @@ function handleHistoryFrame(ctx: WsMessageRouterContext, messageData: any): void
   transferManager.restoreSessionUploads(ctx.roomId).then((restoredUploads) => {
     if (restoredUploads.length > 0) {
       const deletedForMe = getDeletedForMeIds(ctx.userId);
+      const allowedUploads = restoredUploads.filter(m => {
+        const nId = normalizeMessageId(m.id);
+        const nTemp = (m as any).clientTempId ? normalizeMessageId((m as any).clientTempId) : '';
+        if (
+          deletedForMe.has(m.id) ||
+          (nId && deletedForMe.has(nId)) ||
+          (nTemp && deletedForMe.has(nTemp))
+        ) {
+          transferManager.discardUpload(m.id);
+          return false;
+        }
+        return true;
+      });
+      if (allowedUploads.length === 0) return;
+
       ctx.setMessages(prev => {
         const existingIds = new Set<string>();
         for (const m of prev) {
           if (m.id) existingIds.add(normalizeMessageId(m.id));
           if ((m as any).clientTempId) existingIds.add(normalizeMessageId((m as any).clientTempId));
         }
-        const uniqueRestored = restoredUploads.filter(m => {
+        const uniqueRestored = allowedUploads.filter(m => {
           const nId = normalizeMessageId(m.id);
           const nTemp = (m as any).clientTempId ? normalizeMessageId((m as any).clientTempId) : '';
-          if (
-            deletedForMe.has(m.id) ||
-            (nId && deletedForMe.has(nId)) ||
-            (nTemp && deletedForMe.has(nTemp))
-          ) {
-            transferManager.discardUpload(m.id);
-            return false;
-          }
           return (!nId || !existingIds.has(nId)) && (!nTemp || !existingIds.has(nTemp));
         });
         if (uniqueRestored.length === 0) return prev;

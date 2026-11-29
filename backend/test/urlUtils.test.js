@@ -12,11 +12,11 @@ const {
 describe('backend urlUtils - link extraction & false-positive prevention', () => {
   it('rejects expressive elongated words with dots like awwww... and wowwww...', () => {
     const falsePositives = [
-      'Awwww... Toh aao mummy ka duddu tumhara wait kar raha hai',
-      'Awwwwwwwww... Main bhi aa raha hoon',
-      'Awwwww.. ummah was just so cute',
+      'Awwww... That is completely fine with me',
+      'Awwwwwwwww... I am coming too',
+      'Awwwww.. that puppy was just so cute',
       'Wowwww.... That is why I waited',
-      'awwww... pic send kar dena',
+      'awwww... please send the photo',
       'www...',
       'www..',
       'www.',
@@ -50,9 +50,9 @@ describe('backend urlUtils - link extraction & false-positive prevention', () =>
 
   it('keeps MongoDB candidate regex immune to awwww..., www..., and https://...', () => {
     const mongoRejects = [
-      'Awwww... Toh aao mummy...',
+      'Awwww... Welcome back...',
       'Wowwww.... nice!',
-      'awwww... pic send kar den',
+      'awwww... send that photo',
       'www...',
       'https://...',
       'http://',
@@ -70,9 +70,9 @@ describe('backend urlUtils - link extraction & false-positive prevention', () =>
 
     const mongoMatches = [
       'https://www.youtube.com/watch?v=example',
-      'https://amzn.in/d/09bkYOx',
+      'https://amzn.in/d/0000000',
       'Check www.google.com for details',
-      'Visit rebrand.ly/harshphotos today',
+      'Visit rebrand.ly/examplephotos today',
       'pulsechat.tech/me',
     ];
 
@@ -90,7 +90,7 @@ describe('backend urlUtils - link extraction & false-positive prevention', () =>
       detectFirstUrl('Awwww... check this https://www.youtube.com/watch?v=abc.'),
       'https://www.youtube.com/watch?v=abc'
     );
-    assert.strictEqual(detectFirstUrl('Visit rebrand.ly/harshphotos'), 'https://rebrand.ly/harshphotos');
+    assert.strictEqual(detectFirstUrl('Visit rebrand.ly/examplephotos'), 'https://rebrand.ly/examplephotos');
     assert.strictEqual(detectFirstUrl('Open www.google.com/maps'), 'https://www.google.com/maps');
     assert.strictEqual(detectFirstUrl('Check http://localhost:3000/me'), 'http://localhost:3000/me');
     assert.strictEqual(

@@ -1060,15 +1060,15 @@ describe('Quoted media bubble width constraint', () => {
   it('constrains quoted preview width on video, image, and audio messages so long quoted text cannot stretch the bubble', () => {
     const longQuote = {
       id: 'quoted-text-1',
-      username: 'Harsh',
-      text: 'https://drive.google.com/drive/folders/1tLa44OT7VeryLongShareUrlThatShouldNotStretchVideoBubbles',
+      username: 'Bob',
+      text: 'https://drive.google.com/drive/folders/1ExampleFolderIdVeryLongShareUrlThatShouldNotStretchVideoBubbles',
       type: 'text' as const,
     };
 
     const videoMsg: Message = {
       id: 'video-msg-1',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       type: 'video',
       url: 'https://res.cloudinary.com/demo/video/upload/v1/pulse-chat/clip.mp4',
       text: 'dsds',
@@ -1109,7 +1109,7 @@ describe('Quoted media bubble width constraint', () => {
     const textMsg: Message = {
       id: 'text-msg-1',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       type: 'text',
       text: 'ok',
       timestamp: new Date().toISOString(),
@@ -1222,7 +1222,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     const gifMsg: Message = {
       id: 'gif-1',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       timestamp: new Date().toISOString(),
       type: 'image',
       url: 'https://media.giphy.com/media/abc/giphy.gif',
@@ -1266,7 +1266,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     const msg: Message = {
       id: 'm-del-1',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       text: 'Hello',
       type: 'text',
       timestamp: new Date().toISOString(),
@@ -1302,7 +1302,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     const msg: Message = {
       id: 'm-del-touch-1',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       text: 'Hello mobile',
       type: 'text',
       timestamp: new Date().toISOString(),
@@ -1337,7 +1337,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     const photoItem: Message = {
       id: 'm-photo-esc',
       userId: 'user-1',
-      username: 'Harsh',
+      username: 'Bob',
       timestamp: new Date().toISOString(),
       type: 'image',
       url: 'https://example.com/photo.jpg',

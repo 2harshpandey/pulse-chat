@@ -8,7 +8,7 @@ const Message = require('../models/message');
 const Room = require('../models/room');
 const AuditLog = require('../models/auditLog');
 const { timingSafeEqualStr, generateSessionToken, verifySignedSessionToken, hashSessionToken, hasStoredSessionToken } = require('../security');
-const { verifyActiveSessionToken, doesTokenMatchInMemorySession } = require('../sessionService');
+const { verifyActiveSessionToken, doesTokenMatchInMemorySession, isSocketSessionValid } = require('../sessionService');
 const { extractIp, generateDeviceHash, toPublicClientMessage, isUserBlocked, isLoginLocked, toSafeLoggedInUserList } = require('../middleware');
 const {
   getRoomState,
@@ -398,6 +398,10 @@ const handleUserJoin = async ({
   loadPinnedMessages,
   _getVisibleMessagesQuery,
 }) => {
+  if (ws.isAdmin) {
+    logger.warn(`Rejected handleUserJoin on admin-authenticated socket (adminRoomId: ${ws.adminRoomId || ws.roomId})`);
+    return terminateJoinWithError(ws, { type: 'error', message: 'Admin connections cannot join chat rooms as users.' });
+  }
   const rawUserId = parsedMessage.userId;
   const rawUsername = parsedMessage.username;
   const cleanRoomId = typeof parsedMessage.roomId === 'string' && parsedMessage.roomId.trim()
@@ -653,77 +657,159 @@ const handleUserJoin = async ({
     .catch(err => logger.error('Failed to send initial history:', err));
 };
 
+const clearSocketIdentity = (socket) => {
+  if (!socket) return;
+  socket._typingSeq = (socket._typingSeq || 0) + 1;
+  socket._pickerSeq = (socket._pickerSeq || 0) + 1;
+  socket.sessionToken = null;
+  socket.userId = null;
+  socket.username = null;
+  socket.roomId = null;
+};
+
+const closeSocketSafely = (socket, reason = 'user_logout') => {
+  if (!socket || typeof socket.close !== 'function') return;
+  const timer = setTimeout(() => {
+    try {
+      if (socket.readyState === undefined || socket.readyState === WebSocket.OPEN) {
+        socket.close(1000, reason);
+      }
+    } catch (_) {}
+  }, 50);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+};
+
 /**
  * Handle user_logout message.
  */
-const handleUserLogout = ({ ws, parsedMessage, broadcastToAdmins, _broadcast, _broadcastOnlineUsers }) => {
+const handleUserLogout = async ({ ws, parsedMessage, wss, broadcastToAdmins, _broadcast, _broadcastOnlineUsers }) => {
   // Non-admin sockets can only log out their own authenticated session
-  const logoutUserId = ws.isAdmin && typeof parsedMessage.userId === 'string' && parsedMessage.userId.trim()
+  const roomId = ws.roomId || 'me';
+  const isRoomAdmin = Boolean(ws.isAdmin && (!ws.adminRoomId || ws.adminRoomId === roomId));
+  if (ws.isAdmin && !isRoomAdmin) {
+    return;
+  }
+
+  const logoutUserId = isRoomAdmin && typeof parsedMessage?.userId === 'string' && parsedMessage.userId.trim()
     ? parsedMessage.userId.trim()
     : ws.userId;
-  const roomId = ws.roomId || 'me';
-  if (logoutUserId) {
-    const { loggedInUsers, onlineUsers, typingUsers, filePickerPresenceGrace, pendingDisconnects } = getRoomState(roomId);
-    const logoutUser = loggedInUsers.get(logoutUserId) || onlineUsers.get(logoutUserId);
-    const logoutUsername = logoutUser?.username || ws.username || 'Unknown';
-    loggedInUsers.delete(logoutUserId);
-    onlineUsers.delete(logoutUserId);
-    typingUsers.delete(logoutUserId);
-    const roomState = getRoomState(roomId);
-    if (roomState.typingTimeouts && roomState.typingTimeouts.has(logoutUserId)) {
-      clearTimeout(roomState.typingTimeouts.get(logoutUserId));
-      roomState.typingTimeouts.delete(logoutUserId);
-    }
-    filePickerPresenceGrace.delete(logoutUserId);
-    if (pendingDisconnects.has(logoutUserId)) {
-      clearTimeout(pendingDisconnects.get(logoutUserId));
-      pendingDisconnects.delete(logoutUserId);
-    }
-    logger.info(`User '${logoutUsername}' logged out explicitly from room ${roomId}.`);
-    User.updateOne(
-      { roomId: String(roomId), userId: String(logoutUserId) },
-      { $unset: { sessionToken: 1, sessionTokenHash: 1, sessionTokenHashes: 1 } }
-    ).catch(err => logger.error('Failed to clear sessionToken on logout:', err));
-    broadcastToAdmins(roomId, 'user_logged_out', { userId: logoutUserId, username: logoutUsername });
-    broadcastToAdmins(roomId, 'logged_in_users', toSafeLoggedInUserList(loggedInUsers));
-    broadcastToAdmins(roomId, 'activity', `User '${logoutUsername}' logged out.`);
-    _broadcastOnlineUsers(roomId);
+  if (!logoutUserId) return;
 
-    _broadcast(roomId, {
-      type: 'system_notification',
-      id: `system-${Date.now()}`,
-      text: `${logoutUsername} has left the chat.`,
-      timestamp: new Date().toISOString(),
+  if (!isRoomAdmin) {
+    if (ws._loggingOut) return;
+    ws._loggingOut = true;
+    const isValid = await isSocketSessionValid(ws, roomId);
+    if (!isValid || !ws.userId || !ws.roomId || !ws.sessionToken) {
+      clearSocketIdentity(ws);
+      closeSocketSafely(ws, 'invalid_session');
+      return;
+    }
+  }
+
+  const { loggedInUsers, onlineUsers, typingUsers, filePickerPresenceGrace, pendingDisconnects } = getRoomState(roomId);
+  const logoutUser = loggedInUsers.get(logoutUserId) || onlineUsers.get(logoutUserId);
+  const logoutUsername = logoutUser?.username || (!ws.isAdmin ? ws.username : '') || 'Unknown';
+  loggedInUsers.delete(logoutUserId);
+  onlineUsers.delete(logoutUserId);
+  typingUsers.delete(logoutUserId);
+  const roomState = getRoomState(roomId);
+  if (roomState.typingTimeouts && roomState.typingTimeouts.has(logoutUserId)) {
+    clearTimeout(roomState.typingTimeouts.get(logoutUserId));
+    roomState.typingTimeouts.delete(logoutUserId);
+  }
+  filePickerPresenceGrace.delete(logoutUserId);
+  if (roomState.filePickerPresenceByUsername && logoutUsername) {
+    roomState.filePickerPresenceByUsername.delete(logoutUsername.trim().toLowerCase());
+  }
+  if (pendingDisconnects.has(logoutUserId)) {
+    clearTimeout(pendingDisconnects.get(logoutUserId));
+    pendingDisconnects.delete(logoutUserId);
+  }
+
+  if (!ws.isAdmin) {
+    clearSocketIdentity(ws);
+    closeSocketSafely(ws, 'user_logout');
+  }
+  if (wss && wss.clients) {
+    wss.clients.forEach((client) => {
+      if (client !== ws && !client.isAdmin && client.roomId === roomId && client.userId === logoutUserId) {
+        clearSocketIdentity(client);
+        try {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify({ type: 'force_logout', message: 'You have been logged out.' }));
+          }
+        } catch (_) {}
+        closeSocketSafely(client, 'user_logout');
+      }
     });
   }
+
+  logger.info(`User '${logoutUsername}' logged out explicitly from room ${roomId}.`);
+  User.updateOne(
+    { roomId: String(roomId), userId: String(logoutUserId) },
+    { $unset: { sessionToken: 1, sessionTokenHash: 1, sessionTokenHashes: 1 } }
+  ).catch(err => logger.error('Failed to clear sessionToken on logout:', err));
+  broadcastToAdmins(roomId, 'user_logged_out', { userId: logoutUserId, username: logoutUsername });
+  broadcastToAdmins(roomId, 'logged_in_users', toSafeLoggedInUserList(loggedInUsers));
+  broadcastToAdmins(roomId, 'activity', `User '${logoutUsername}' logged out.`);
+  _broadcastOnlineUsers(roomId);
+
+  _broadcast(roomId, {
+    type: 'system_notification',
+    id: `system-${Date.now()}`,
+    text: `${logoutUsername} has left the chat.`,
+    timestamp: new Date().toISOString(),
+  });
 };
 
 /**
  * Handle file picker presence grace.
  */
-const handleFilePickerOpen = ({ ws, parsedMessage }) => {
-  if (ws.userId && ws.roomId) {
-    const ttlMs = Math.max(10000, Math.min(Number(parsedMessage.ttlMs) || 120000, 180000));
-    const expiresAt = Date.now() + ttlMs;
-    const roomState = getRoomState(ws.roomId);
-    roomState.filePickerPresenceGrace.set(ws.userId, expiresAt);
-    if (ws.username && roomState.filePickerPresenceByUsername) {
-      roomState.filePickerPresenceByUsername.set(ws.username.trim().toLowerCase(), {
-        userId: ws.userId,
-        ip: ws.clientIp,
-        expiresAt,
-      });
-    }
+const handleFilePickerOpen = async ({ ws, parsedMessage }) => {
+  if (!ws.userId || !ws.roomId || ws.isAdmin) return;
+  const seq = (ws._pickerSeq = (ws._pickerSeq || 0) + 1);
+  const userId = ws.userId;
+  const roomId = ws.roomId;
+  const username = ws.username;
+
+  if (!(await isSocketSessionValid(ws, roomId))) {
+    ws.sessionToken = null;
+    return;
+  }
+  if ((ws.readyState !== undefined && ws.readyState !== WebSocket.OPEN) || !ws.userId || !ws.roomId || !ws.sessionToken || ws._pickerSeq !== seq) {
+    return;
+  }
+
+  const ttlMs = Math.max(10000, Math.min(Number(parsedMessage?.ttlMs) || 120000, 180000));
+  const expiresAt = Date.now() + ttlMs;
+  const roomState = getRoomState(roomId);
+  roomState.filePickerPresenceGrace.set(userId, expiresAt);
+  if (username && roomState.filePickerPresenceByUsername) {
+    roomState.filePickerPresenceByUsername.set(username.trim().toLowerCase(), {
+      userId,
+      ip: ws.clientIp,
+      expiresAt,
+    });
   }
 };
 
-const handleFilePickerClose = ({ ws }) => {
-  if (ws.userId && ws.roomId) {
-    const roomState = getRoomState(ws.roomId);
-    roomState.filePickerPresenceGrace.delete(ws.userId);
-    if (ws.username && roomState.filePickerPresenceByUsername) {
-      roomState.filePickerPresenceByUsername.delete(ws.username.trim().toLowerCase());
-    }
+const handleFilePickerClose = async ({ ws }) => {
+  ws._pickerSeq = (ws._pickerSeq || 0) + 1;
+  if (!ws.userId || !ws.roomId || ws.isAdmin) return;
+  const userId = ws.userId;
+  const roomId = ws.roomId;
+  const username = ws.username;
+
+  if (!(await isSocketSessionValid(ws, roomId))) {
+    ws.sessionToken = null;
+    return;
+  }
+  if (!ws.userId || !ws.roomId || !ws.sessionToken) return;
+
+  const roomState = getRoomState(roomId);
+  roomState.filePickerPresenceGrace.delete(userId);
+  if (username && roomState.filePickerPresenceByUsername) {
+    roomState.filePickerPresenceByUsername.delete(username.trim().toLowerCase());
   }
 };
 
@@ -742,53 +828,73 @@ const VALID_PRESENCE_ACTIVITIES = new Set([
 /**
  * Handle typing and media sending presence updates.
  */
-const handleStartTyping = ({ ws, parsedMessage, _broadcastOnlineUsers }) => {
-  if (ws.userId && ws.roomId) {
-    const raw = typeof parsedMessage.activity === 'string' ? parsedMessage.activity.trim() : '';
-    const activity = VALID_PRESENCE_ACTIVITIES.has(raw) ? raw : 'typing';
-    const roomState = getRoomState(ws.roomId);
+const handleStartTyping = async ({ ws, parsedMessage, _broadcastOnlineUsers }) => {
+  if (!ws.userId || !ws.roomId || ws.isAdmin) return;
+  const seq = (ws._typingSeq = (ws._typingSeq || 0) + 1);
+  const userId = ws.userId;
+  const roomId = ws.roomId;
 
-    // Clear prior auto-expiration timer if active
-    if (roomState.typingTimeouts && roomState.typingTimeouts.has(ws.userId)) {
-      clearTimeout(roomState.typingTimeouts.get(ws.userId));
-      roomState.typingTimeouts.delete(ws.userId);
-    }
+  if (!(await isSocketSessionValid(ws, roomId))) {
+    ws.sessionToken = null;
+    return;
+  }
+  if ((ws.readyState !== undefined && ws.readyState !== WebSocket.OPEN) || !ws.userId || !ws.roomId || !ws.sessionToken || ws._typingSeq !== seq) {
+    return;
+  }
 
-    const prevActivity = roomState.typingUsers.get(ws.userId);
-    roomState.typingUsers.set(ws.userId, activity);
+  const raw = typeof parsedMessage?.activity === 'string' ? parsedMessage.activity.trim() : '';
+  const activity = VALID_PRESENCE_ACTIVITIES.has(raw) ? raw : 'typing';
+  const roomState = getRoomState(roomId);
 
-    // Broadcast only if activity changed or user was not actively typing/sending.
-    // If activity is unchanged, this is a keep-alive heartbeat: renew expiration lease without redundant broadcast spam.
-    if (prevActivity !== activity) {
-      _broadcastOnlineUsers(ws.roomId);
-    }
+  // Clear prior auto-expiration timer if active
+  if (roomState.typingTimeouts && roomState.typingTimeouts.has(userId)) {
+    clearTimeout(roomState.typingTimeouts.get(userId));
+    roomState.typingTimeouts.delete(userId);
+  }
 
-    // Rolling auto-expiration: automatically prune typing indicator after 7s of inactivity
-    if (roomState.typingTimeouts) {
-      const timer = setTimeout(() => {
-        if (roomState.typingUsers.has(ws.userId)) {
-          roomState.typingUsers.delete(ws.userId);
-          roomState.typingTimeouts.delete(ws.userId);
-          _broadcastOnlineUsers(ws.roomId);
-        }
-      }, 7000);
-      if (timer && typeof timer.unref === 'function') timer.unref();
-      roomState.typingTimeouts.set(ws.userId, timer);
-    }
+  const prevActivity = roomState.typingUsers.get(userId);
+  roomState.typingUsers.set(userId, activity);
+
+  // Broadcast only if activity changed or user was not actively typing/sending.
+  // If activity is unchanged, this is a keep-alive heartbeat: renew expiration lease without redundant broadcast spam.
+  if (prevActivity !== activity) {
+    _broadcastOnlineUsers(roomId);
+  }
+
+  // Rolling auto-expiration: automatically prune typing indicator after 7s of inactivity
+  if (roomState.typingTimeouts) {
+    const timer = setTimeout(() => {
+      if (roomState.typingUsers.has(userId)) {
+        roomState.typingUsers.delete(userId);
+        roomState.typingTimeouts.delete(userId);
+        _broadcastOnlineUsers(roomId);
+      }
+    }, 7000);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    roomState.typingTimeouts.set(userId, timer);
   }
 };
 
-const handleStopTyping = ({ ws, _broadcastOnlineUsers }) => {
-  if (ws.userId && ws.roomId) {
-    const roomState = getRoomState(ws.roomId);
-    if (roomState.typingTimeouts && roomState.typingTimeouts.has(ws.userId)) {
-      clearTimeout(roomState.typingTimeouts.get(ws.userId));
-      roomState.typingTimeouts.delete(ws.userId);
-    }
-    if (roomState.typingUsers.has(ws.userId)) {
-      roomState.typingUsers.delete(ws.userId);
-      _broadcastOnlineUsers(ws.roomId);
-    }
+const handleStopTyping = async ({ ws, _broadcastOnlineUsers }) => {
+  ws._typingSeq = (ws._typingSeq || 0) + 1;
+  if (!ws.userId || !ws.roomId || ws.isAdmin) return;
+  const userId = ws.userId;
+  const roomId = ws.roomId;
+
+  if (!(await isSocketSessionValid(ws, roomId))) {
+    ws.sessionToken = null;
+    return;
+  }
+  if (!ws.userId || !ws.roomId || !ws.sessionToken) return;
+
+  const roomState = getRoomState(roomId);
+  if (roomState.typingTimeouts && roomState.typingTimeouts.has(userId)) {
+    clearTimeout(roomState.typingTimeouts.get(userId));
+    roomState.typingTimeouts.delete(userId);
+  }
+  if (roomState.typingUsers.has(userId)) {
+    roomState.typingUsers.delete(userId);
+    _broadcastOnlineUsers(roomId);
   }
 };
 

@@ -564,15 +564,15 @@ describe('Album Download Manager and Quoted Message Locating', () => {
 
       const olderQuotedMessageId = 'old-message-j-jul-9';
       const recentMessages = [
-        { id: 'recent-1', text: 'j', username: 'Harsh', isDeleted: true },
+        { id: 'recent-1', text: 'j', username: 'Alice', isDeleted: true },
         {
           id: 'recent-2-reply',
           text: 'my new reply',
-          username: 'Harsh',
+          username: 'Alice',
           replyingTo: {
             id: olderQuotedMessageId,
             text: 'j',
-            username: 'Harsh',
+            username: 'Alice',
             isDeleted: false,
           },
         },
@@ -601,8 +601,8 @@ describe('Album Download Manager and Quoted Message Locating', () => {
 
       const requestedId = 'oldest-jul-9-msg';
       const inMemoryMessages = [
-        { id: 'recent-1', text: 'j', username: 'Harsh', isDeleted: true },
-        { id: 'recent-reply-msg', text: 'reply', username: 'Harsh' },
+        { id: 'recent-1', text: 'j', username: 'Alice', isDeleted: true },
+        { id: 'recent-reply-msg', text: 'reply', username: 'Alice' },
       ];
 
       const resolved = resolveReplyNavigationTargetId(requestedId, inMemoryMessages);

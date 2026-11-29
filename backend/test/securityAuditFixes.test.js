@@ -534,7 +534,7 @@ describe('Security Audit Regression Tests', () => {
       await handleUserJoin({
         ws,
         req,
-        parsedMessage: { type: 'user_join', roomId: 'me', userId, username: 'Harsh', sessionToken: token },
+        parsedMessage: { type: 'user_join', roomId: 'me', userId, username: 'Alice', sessionToken: token },
         wss: { clients: new Set() },
         broadcastToAdmins: () => {},
         _broadcast: () => {},
@@ -561,7 +561,7 @@ describe('Security Audit Regression Tests', () => {
           _id: 'mock_user_id',
           roomId: 'me',
           userId,
-          username: 'Harsh',
+          username: 'Alice',
           sessionTokenHash: deviceBHash,
           sessionTokenHashes: [deviceAHash, deviceBHash],
         }),
@@ -590,7 +590,7 @@ describe('Security Audit Regression Tests', () => {
         await handleUserJoin({
           ws,
           req,
-          parsedMessage: { type: 'user_join', roomId: 'me', userId, username: 'Harsh', sessionToken: deviceAToken },
+          parsedMessage: { type: 'user_join', roomId: 'me', userId, username: 'Alice', sessionToken: deviceAToken },
           wss: { clients: new Set() },
           broadcastToAdmins: () => {},
           _broadcast: () => {},
@@ -620,7 +620,7 @@ describe('Security Audit Regression Tests', () => {
       // Device 2 logged in later, updating active sessionTokenHash while preserving hashDevice1 in sessionTokenHashes
       roomState.loggedInUsers.set(userId, {
         userId,
-        username: 'Harsh',
+        username: 'Alice',
         sessionToken: tokenDevice2,
         sessionTokenHash: hashDevice2,
       });
@@ -632,7 +632,7 @@ describe('Security Audit Regression Tests', () => {
       MessageEvent.prototype.save = async function () {};
       User.findOne = () => ({
         lean: async () => ({
-          username: 'Harsh',
+          username: 'Alice',
           sessionTokenHash: hashDevice2,
           sessionTokenHashes: [hashDevice1, hashDevice2],
         }),
@@ -641,7 +641,7 @@ describe('Security Audit Regression Tests', () => {
       const sent = [];
       const ws = {
         userId,
-        username: 'Harsh',
+        username: 'Alice',
         roomId,
         sessionToken: tokenDevice1,
         readyState: 1,
@@ -783,7 +783,7 @@ describe('Security Audit Regression Tests', () => {
       const roomState = getRoomState(roomId);
       roomState.loggedInUsers.set(userId, {
         userId,
-        username: 'Khushu',
+        username: 'Bob',
         sessionToken: token,
         sessionTokenHash: hashSessionToken(token),
       });
@@ -795,7 +795,7 @@ describe('Security Audit Regression Tests', () => {
         roomId,
         userId,
         sender: userId,
-        username: 'Khushu',
+        username: 'Bob',
         type: 'audio',
         url: voiceUrl,
         originalName: 'voice-message-123.webm',
@@ -848,7 +848,7 @@ describe('Security Audit Regression Tests', () => {
             id: originalMsg.id,
             roomId,
             userId,
-            username: 'Khushu',
+            username: 'Bob',
             type: 'audio',
             isDeleted: true,
             deletedBy: userId,
@@ -860,7 +860,7 @@ describe('Security Audit Regression Tests', () => {
           readyState: 1,
           roomId,
           userId,
-          username: 'Khushu',
+          username: 'Bob',
           sessionToken: token,
           send: (raw) => wsSent.push(JSON.parse(raw)),
         };
@@ -1201,6 +1201,228 @@ describe('Security Audit Regression Tests', () => {
         stateGlobal.loggedInUsers.delete('u2_other');
         stateGlobal.onlineUsers.delete('u1_owner');
         stateGlobal.onlineUsers.delete('u2_other');
+        await new Promise((resolve) => server.close(resolve));
+      }
+    });
+  });
+
+  describe('Round 3 audit fixes (cross-room WS admin escalation, sessionTokenHashes projection, chunk temp cleanup)', () => {
+    it('blocks admin-authenticated sockets from user_join and enforces adminRoomId scoping across WS handlers', async () => {
+      Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
+      const { handleEdit } = require('../websocket/messageHandler');
+      const { handlePinMessage, handleUnpinMessage } = require('../websocket/pinnedManager');
+      const { handleUserLogout } = require('../websocket/presenceHandler');
+
+      const sent = [];
+      let terminated = false;
+      const adminWs = {
+        isAdmin: true,
+        adminRoomId: 'attacker-room',
+        roomId: 'attacker-room',
+        userId: 'admin',
+        username: 'Admin',
+        readyState: 1,
+        send: (payload) => sent.push(JSON.parse(payload)),
+        terminate: () => { terminated = true; },
+      };
+      const req = { ip: '203.0.113.55', headers: { 'user-agent': 'test-agent' } };
+
+      await handleUserJoin({
+        ws: adminWs,
+        req,
+        parsedMessage: { type: 'user_join', roomId: 'global', userId: 'attacker_1', username: 'Attacker' },
+        wss: { clients: new Set([adminWs]) },
+        broadcastToAdmins: () => {},
+        _broadcast: () => {},
+        _broadcastOnlineUsers: () => {},
+        loadPinnedMessages: async () => {},
+        _getVisibleMessagesQuery: () => ({}),
+      });
+
+      assert.strictEqual(adminWs.roomId, 'attacker-room');
+      assert.strictEqual(sent.some((m) => m.type === 'error' && /Admin connections cannot join/.test(m.message)), true);
+      assert.strictEqual(terminated || sent.length > 0, true);
+
+      // Even if ws.roomId were mutated to 'global', adminRoomId mismatch must deny edit/delete/pin/unpin/logout
+      const origMsgFindOne = Message.findOne;
+      const origMsgUpdateOne = Message.updateOne;
+      let updateCalled = false;
+      Message.findOne = () => ({
+        lean: async () => ({ id: 'victim-msg-1', roomId: 'global', userId: 'victim_1', sender: 'victim_1', text: 'original', isDeleted: false }),
+      });
+      Message.updateOne = async () => { updateCalled = true; };
+
+      const forgedWs = {
+        isAdmin: true,
+        adminRoomId: 'attacker-room',
+        roomId: 'global',
+        userId: 'attacker_1',
+        readyState: 1,
+        send: (payload) => sent.push(JSON.parse(payload)),
+        terminate: () => {},
+      };
+
+      try {
+        await handleEdit({ ws: forgedWs, parsedMessage: { messageId: 'victim-msg-1', newText: 'tampered' }, wss: { clients: new Set() }, broadcastToAdmins: () => {} });
+        await handleDeleteForEveryone({ ws: forgedWs, parsedMessage: { messageId: 'victim-msg-1' }, wss: { clients: new Set() }, broadcastToAdmins: () => {} });
+        await handlePinMessage({ ws: forgedWs, parsedMessage: { messageId: 'victim-msg-1' }, broadcastPinnedMessages: () => {}, loadPinnedMessages: async () => {}, broadcastToAdmins: () => {} });
+        await handleUnpinMessage({ ws: forgedWs, parsedMessage: { messageId: 'victim-msg-1' }, wss: { clients: new Set() }, broadcastToAdmins: () => {} });
+        assert.strictEqual(updateCalled, false);
+
+        // Cross-room admin cannot force-logout another user via handleUserLogout
+        const globalState = getRoomState('global');
+        globalState.loggedInUsers.set('victim_1', { userId: 'victim_1', username: 'Victim' });
+        globalState.onlineUsers.set('victim_1', { userId: 'victim_1', username: 'Victim' });
+        const origUserUpdateOne = User.updateOne;
+        User.updateOne = async () => ({});
+        try {
+          handleUserLogout({
+            ws: forgedWs,
+            parsedMessage: { userId: 'victim_1' },
+            broadcastToAdmins: () => {},
+            _broadcast: () => {},
+            _broadcastOnlineUsers: () => {},
+          });
+        } finally {
+          User.updateOne = origUserUpdateOne;
+        }
+        assert.strictEqual(globalState.loggedInUsers.has('victim_1'), true);
+        globalState.loggedInUsers.delete('victim_1');
+        globalState.onlineUsers.delete('victim_1');
+      } finally {
+        Message.findOne = origMsgFindOne;
+        Message.updateOne = origMsgUpdateOne;
+      }
+    });
+
+    it('excludes sessionTokenHashes from admin WebSocket users snapshot', async () => {
+      const Room = require('../models/room');
+      const { handleAdminAuth } = require('../websocket/adminHandler');
+      const origAdminPw = process.env.ADMIN_PASSWORD;
+      const origReadyState = Object.getOwnPropertyDescriptor(mongoose.connection, 'readyState');
+      const origUserFind = User.find;
+
+      process.env.ADMIN_PASSWORD = 'super-admin-test-pw';
+      Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
+
+      let selectedFields = '';
+      User.find = () => ({
+        select: (fields) => {
+          selectedFields = fields;
+          return {
+            sort: () => ({
+              limit: () => ({
+                lean: async () => [],
+              }),
+            }),
+          };
+        },
+      });
+
+      const ws = {
+        clientIp: '198.51.100.77',
+        clientUa: 'test-agent',
+        readyState: 1,
+        send: () => {},
+        on: () => {},
+        terminate: () => {},
+      };
+
+      try {
+        await handleAdminAuth(
+          ws,
+          Buffer.from(JSON.stringify({ type: 'admin_auth', roomId: 'me', password: 'super-admin-test-pw' })),
+          () => {},
+          async () => {},
+          async () => {}
+        );
+        assert.strictEqual(ws.isAdmin, true);
+        assert.strictEqual(ws.adminRoomId, 'me');
+        assert.ok(selectedFields.includes('-sessionToken'));
+        assert.ok(selectedFields.includes('-sessionTokenHash'));
+        assert.ok(selectedFields.includes('-sessionTokenHashes'));
+      } finally {
+        User.find = origUserFind;
+        if (origAdminPw === undefined) delete process.env.ADMIN_PASSWORD;
+        else process.env.ADMIN_PASSWORD = origAdminPw;
+        if (origReadyState) Object.defineProperty(mongoose.connection, 'readyState', origReadyState);
+        resetAdminAttemptsAcrossScope('198.51.100.77_me', '198.51.100.77');
+        getRoomState('me').adminClients.delete(ws);
+        void Room;
+      }
+    });
+
+    it('cleans up temporary chunk file when Cloudinary upload fails on final chunk', async () => {
+      const express = require('express');
+      const http = require('http');
+      const fs = require('fs');
+      const os = require('os');
+      const path = require('path');
+      const cloudinary = require('cloudinary').v2;
+      const createMediaRouter = require('../routes/media');
+
+      const mediaRouter = createMediaRouter(null, { broadcastToAdmins: () => {} });
+      const app = express();
+      app.use('/', mediaRouter);
+
+      const roomId = 'global';
+      const userId = 'u_chunk_cleanup';
+      const token = generateSessionToken(userId, roomId);
+      const stateGlobal = getRoomState(roomId);
+      stateGlobal.loggedInUsers.set(userId, {
+        userId,
+        username: 'ChunkTester',
+        sessionToken: token,
+        sessionTokenHash: hashSessionToken(token),
+      });
+
+      const origUploadChunkedStream = cloudinary.uploader.upload_chunked_stream;
+      cloudinary.uploader.upload_chunked_stream = (_opts, cb) => {
+        const { Writable } = require('stream');
+        return new Writable({
+          write(_chunk, _enc, next) { next(); },
+          final(done) {
+            done();
+            cb(new Error('Simulated Cloudinary rejection'));
+          },
+        });
+      };
+
+      const server = http.createServer(app);
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const uploadId = `cleanup_test_${Date.now()}`;
+      const scopeHash = crypto.createHash('sha256').update(`${roomId}:${userId}:127.0.0.1`).digest('hex').slice(0, 16);
+      const expectedTmpPath = path.join(os.tmpdir(), 'pulse_uploads', `pulse_upload_${scopeHash}_${uploadId}`);
+
+      try {
+        const form = new FormData();
+        form.append('chunk', new Blob([Buffer.from('not-a-valid-png')], { type: 'image/png' }), 'bad.png');
+        form.append('uploadId', uploadId);
+        form.append('chunkIndex', '0');
+        form.append('chunkStart', '0');
+        form.append('totalChunks', '1');
+        form.append('originalname', 'bad.png');
+        form.append('mimetype', 'image/png');
+        form.append('userId', userId);
+        form.append('roomId', roomId);
+
+        const res = await fetch(`${baseUrl}/api/upload/chunk`, {
+          method: 'POST',
+          headers: {
+            'x-room-id': roomId,
+            'x-user-id': userId,
+            'x-session-token': token,
+          },
+          body: form,
+        });
+
+        assert.strictEqual(res.status, 502);
+        assert.strictEqual(fs.existsSync(expectedTmpPath), false);
+      } finally {
+        cloudinary.uploader.upload_chunked_stream = origUploadChunkedStream;
+        stateGlobal.loggedInUsers.delete(userId);
+        try { fs.unlinkSync(expectedTmpPath); } catch (_) {}
         await new Promise((resolve) => server.close(resolve));
       }
     });

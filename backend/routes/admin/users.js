@@ -43,9 +43,11 @@ module.exports = (wss, broadcasts) => {
       if (client.readyState === WebSocket.OPEN && client.userId === userId && !client.isAdmin && client.roomId === roomId) {
         kickedCount += 1;
         if (!username && client.username) username = client.username;
+        client._typingSeq = (client._typingSeq || 0) + 1;
+        client._pickerSeq = (client._pickerSeq || 0) + 1;
         client.sessionToken = null;
         client.send(JSON.stringify({ type: 'force_logout', message: 'You have been logged out by an administrator.' }));
-        setTimeout(() => client.terminate(), 500);
+        setTimeout(() => client.terminate(), 500).unref?.();
       }
     });
     if (!username) username = 'Unknown';
@@ -98,12 +100,14 @@ module.exports = (wss, broadcasts) => {
     const affectedUsers = [];
     wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN && !client.isAdmin && client.roomId === roomId) {
+        client._typingSeq = (client._typingSeq || 0) + 1;
+        client._pickerSeq = (client._pickerSeq || 0) + 1;
         client.sessionToken = null;
         const uid = client.userId;
         const uname = (loggedInUsers.get(uid) || onlineUsers.get(uid))?.username || 'Unknown';
         affectedUsers.push({ userId: uid, username: uname });
         client.send(JSON.stringify({ type: 'force_logout', message: 'You have been logged out by an administrator.' }));
-        setTimeout(() => client.terminate(), 500);
+        setTimeout(() => client.terminate(), 500).unref?.();
       }
     });
     // Clear all tracking
@@ -241,9 +245,11 @@ module.exports = (wss, broadcasts) => {
           if (resolvedUsername === 'Unknown' && client.username) {
             resolvedUsername = client.username;
           }
+          client._typingSeq = (client._typingSeq || 0) + 1;
+          client._pickerSeq = (client._pickerSeq || 0) + 1;
           client.sessionToken = null;
           client.send(JSON.stringify({ type: 'force_logout', message: 'You have been blocked from this chat room.' }));
-          setTimeout(() => client.terminate(), 500);
+          setTimeout(() => client.terminate(), 500).unref?.();
         }
       });
       const wasActiveInChat = Boolean(userInfo || kickedCount > 0);

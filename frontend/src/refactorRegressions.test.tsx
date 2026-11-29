@@ -238,7 +238,7 @@ describe('Audit Fixes & Consolidations Regression Suite', () => {
       {
         id: 'voice-1',
         userId: 'u1',
-        username: 'Khushu',
+        username: 'Alice',
         type: 'audio',
         url: 'https://res.cloudinary.com/demo/video/upload/v1/pulse-chat/voice-1.webm',
         originalName: 'voice-1.webm',
@@ -250,7 +250,7 @@ describe('Audit Fixes & Consolidations Regression Suite', () => {
       {
         id: 'reply-1',
         userId: 'u2',
-        username: 'Harsh',
+        username: 'Bob',
         type: 'text',
         text: 'Replying to voice note',
         timestamp: new Date().toISOString(),
@@ -290,7 +290,7 @@ describe('Audit Fixes & Consolidations Regression Suite', () => {
         data: {
           id: 'voice-1',
           userId: 'u1',
-          username: 'Khushu',
+          username: 'Alice',
           type: 'audio',
           isDeleted: true,
           deletedBy: 'u1',

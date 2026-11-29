@@ -277,7 +277,7 @@ const initWebSocket = (wss) => {
 
           case 'client_diagnostic':
             try {
-              if (!ws.roomId || !ws.userId) break;
+              if (!ws.roomId || !ws.userId || (!ws.isAdmin && !ws.sessionToken)) break;
               const diag = actionMsg.data || actionMsg;
               const eventName = typeof diag.event === 'string' ? diag.event.slice(0, 50) : (typeof diag.action === 'string' ? diag.action.slice(0, 50) : 'client_action');
               const username = ws.username || ws.user?.username || 'Anonymous';
@@ -316,6 +316,13 @@ const initWebSocket = (wss) => {
             break;
 
           case 'user_join':
+            if (ws.isAdmin) {
+              logger.warn(`Rejected user_join from authenticated admin WebSocket (adminRoomId: ${ws.adminRoomId || ws.roomId}, targetRoom: ${actionMsg.roomId})`);
+              if (ws.readyState === 1 /* WebSocket.OPEN */) {
+                try { ws.send(JSON.stringify({ type: 'error', message: 'Admin connections cannot join chat rooms as users.' })); } catch (_) {}
+              }
+              break;
+            }
             if (ws.joinPromise) {
               await ws.joinPromise;
               break;
@@ -344,7 +351,7 @@ const initWebSocket = (wss) => {
               const framesToProcess = ws.pendingFrames;
               ws.pendingFrames = [];
               for (const pendingMsg of framesToProcess) {
-                if (ws.readyState !== 1 /* WebSocket.OPEN */) break;
+                if (ws.readyState !== 1 /* WebSocket.OPEN */ || !ws.userId || !ws.roomId) break;
                 try {
                   await dispatchSocketAction(pendingMsg);
                 } catch (drainErr) {
@@ -366,23 +373,23 @@ const initWebSocket = (wss) => {
             break;
 
           case 'file_picker_open':
-            handleFilePickerOpen({ ws, parsedMessage: actionMsg });
+            await handleFilePickerOpen({ ws, parsedMessage: actionMsg });
             break;
 
           case 'file_picker_close':
-            handleFilePickerClose({ ws });
+            await handleFilePickerClose({ ws });
             break;
 
           case 'user_logout':
-            handleUserLogout({ ws, parsedMessage: actionMsg, broadcastToAdmins, _broadcast, _broadcastOnlineUsers });
+            await handleUserLogout({ ws, parsedMessage: actionMsg, wss, broadcastToAdmins, _broadcast, _broadcastOnlineUsers });
             break;
 
           case 'start_typing':
-            handleStartTyping({ ws, parsedMessage: actionMsg, _broadcastOnlineUsers });
+            await handleStartTyping({ ws, parsedMessage: actionMsg, _broadcastOnlineUsers });
             break;
 
           case 'stop_typing':
-            handleStopTyping({ ws, _broadcastOnlineUsers });
+            await handleStopTyping({ ws, _broadcastOnlineUsers });
             break;
 
           case 'report_user':

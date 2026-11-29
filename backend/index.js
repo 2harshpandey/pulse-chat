@@ -69,11 +69,8 @@ const isOriginAllowed = (origin, req) => {
     }
   }
 
-  // In non-production environments, permit local/LAN dev servers and unset ALLOWED_ORIGINS
+  // In non-production environments, permit local/LAN dev servers only (never arbitrary public origins)
   if (process.env.NODE_ENV !== 'production') {
-    if (!allowedOrigins || allowedOrigins.length === 0) {
-      return true;
-    }
     const hostname = parsedOrigin.hostname;
     if (
       hostname === 'localhost' ||

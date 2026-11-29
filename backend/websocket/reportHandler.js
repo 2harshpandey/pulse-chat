@@ -4,6 +4,7 @@ const logger = require('../logger');
 const User = require('../models/user');
 const Message = require('../models/message');
 const UserReport = require('../models/userReport');
+const { isSocketSessionValid } = require('../sessionService');
 const {
   getRoomState,
   MIN_REPORT_REASON_LENGTH,
@@ -27,8 +28,15 @@ if (typeof setInterval !== 'undefined') {
  * Handles user moderation reports over WebSocket with per-user cooldown enforcement.
  */
 const handleReportUser = async ({ ws, parsedMessage, broadcastToAdmins }) => {
-  if (!ws.userId || !ws.username) {
+  if (!ws.userId || !ws.username || !ws.roomId) {
     ws.send(JSON.stringify({ type: 'report_error', message: 'You must be connected to submit a report.' }));
+    return;
+  }
+
+  if (!(await isSocketSessionValid(ws, ws.roomId)) || !ws.userId || !ws.username || !ws.roomId || (!ws.isAdmin && !ws.sessionToken)) {
+    logger.warn(`Rejected report_user from socket with invalid session token (userId: ${ws.userId})`);
+    ws.send(JSON.stringify({ type: 'force_logout', message: 'Invalid session token. Please log in again.' }));
+    if (typeof ws.terminate === 'function') ws.terminate();
     return;
   }
 
