@@ -278,7 +278,7 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
   const count = messages.length;
   const isOverflow = count > 4;
   const displayItems = isOverflow ? messages.slice(0, 4) : messages;
-  const overflowCount = count - 4; // shows +X number which are other (e.g. 5 total -> +1 other)
+  const overflowCount = count - 3; // exclude only the 3 clearly visible tiles; include the 4th darkened tile under +N (e.g. 14 total -> 3 clear + +11)
 
   const {
     isDownloading: isAlbumDownloading,

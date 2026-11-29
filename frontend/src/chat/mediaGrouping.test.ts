@@ -145,9 +145,9 @@ describe('Media grouping logic (WhatsApp / Telegram style)', () => {
       expect(result[0].type).toBe('group');
       if (result[0].type === 'group') {
         expect(result[0].messages).toHaveLength(6);
-        // 4 visible tiles + 2 others = 6 items
-        const overflow = result[0].messages.length - 4;
-        expect(overflow).toBe(2);
+        // 3 clearly visible tiles + "+3" covering 4th tile & remaining 2 = 6 total items
+        const overflow = result[0].messages.length - 3;
+        expect(overflow).toBe(3);
       }
     });
   });
