@@ -208,7 +208,7 @@ npm run dev
 | `ADMIN_SECRET` | **Yes** | Secret header token used to authorize protected admin REST routes |
 | `SESSION_SECRET` | Optional | Custom session signing key for HMAC tokens (auto-derived from `ADMIN_SECRET` if omitted) |
 | `PORT` | Optional | HTTP and WebSocket server port (defaults to `8080`) |
-| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (e.g. `http://localhost:3000`) |
+| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
 | `CLOUDINARY_CLOUD_NAME` | **Yes** | Cloudinary cloud name for media hosting |
 | `CLOUDINARY_API_KEY` | **Yes** | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | **Yes** | Cloudinary API secret |

@@ -605,7 +605,75 @@ const batchDeleteCloudinaryAssets = async (messagesWithMedia) => {
   }
 };
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://pulsechat.tech',
+  'https://www.pulsechat.tech',
+];
+
+const getAllowedOrigins = (customEnvOrigins = process.env.ALLOWED_ORIGINS) => {
+  const envOrigins = customEnvOrigins
+    ? String(customEnvOrigins).split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
+  return Array.from(new Set([
+    ...DEFAULT_ALLOWED_ORIGINS,
+    ...envOrigins,
+  ])).map((o) => o.toLowerCase().replace(/\/+$/, ''));
+};
+
+const isOriginAllowed = (origin, req, options = {}) => {
+  // Allow requests without an origin header (same-origin GETs, curl, server-to-server, mobile native)
+  if (!origin) return true;
+
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  const normalizedOrigin = `${parsedOrigin.protocol}//${parsedOrigin.host}`.toLowerCase();
+
+  // Always allow genuine same-origin browser requests (POST/WS send Origin matching Host)
+  const rawHost = req?.headers?.host;
+  if (rawHost && typeof rawHost === 'string') {
+    const reqHost = rawHost.split(',')[0].trim().toLowerCase();
+    if (reqHost && parsedOrigin.host.toLowerCase() === reqHost) {
+      return true;
+    }
+  }
+
+  const allowed = options.allowedOrigins || getAllowedOrigins();
+
+  // Explicit opt-in via built-in production domains or ALLOWED_ORIGINS
+  if (allowed && allowed.length > 0) {
+    if (allowed.includes('*') || allowed.includes(normalizedOrigin) || allowed.includes(origin)) {
+      return true;
+    }
+  }
+
+  // In non-production environments, permit local/LAN dev servers only (never arbitrary public origins)
+  const nodeEnv = options.nodeEnv !== undefined ? options.nodeEnv : process.env.NODE_ENV;
+  if (nodeEnv !== 'production') {
+    const hostname = parsedOrigin.hostname.toLowerCase();
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]' ||
+      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(hostname)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 module.exports = {
+  DEFAULT_ALLOWED_ORIGINS,
+  getAllowedOrigins,
+  isOriginAllowed,
   isPrivateOrInternalIp,
   getAllowedDownloadHost,
   isAllowedDownloadHost,

@@ -38,54 +38,8 @@ cloudinary.config({
 // ---------------------------------------------------------------------------
 // Global configuration & Allowed Origins
 // ---------------------------------------------------------------------------
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
-  : null;
-
-const isOriginAllowed = (origin, req) => {
-  // Allow requests without an origin header (same-origin GETs, curl, server-to-server, mobile native)
-  if (!origin) return true;
-
-  let parsedOrigin;
-  try {
-    parsedOrigin = new URL(origin);
-  } catch {
-    return false;
-  }
-
-  // Always allow genuine same-origin browser requests (POST/WS send Origin matching Host)
-  const rawHost = req?.headers?.host;
-  if (rawHost && typeof rawHost === 'string') {
-    const reqHost = rawHost.split(',')[0].trim().toLowerCase();
-    if (reqHost && parsedOrigin.host.toLowerCase() === reqHost) {
-      return true;
-    }
-  }
-
-  // Explicit opt-in via ALLOWED_ORIGINS
-  if (allowedOrigins && allowedOrigins.length > 0) {
-    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-      return true;
-    }
-  }
-
-  // In non-production environments, permit local/LAN dev servers only (never arbitrary public origins)
-  if (process.env.NODE_ENV !== 'production') {
-    const hostname = parsedOrigin.hostname;
-    if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '[::1]' ||
-      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
-      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(hostname)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
-};
+const { isOriginAllowed, getAllowedOrigins } = require('./security');
+const allowedOrigins = getAllowedOrigins();
 
 // ---------------------------------------------------------------------------
 // Server setup

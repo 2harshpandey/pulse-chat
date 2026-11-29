@@ -1426,5 +1426,28 @@ describe('Security Audit Regression Tests', () => {
         await new Promise((resolve) => server.close(resolve));
       }
     });
+
+    it('permits built-in production domains, local dev origins, and rejects untrusted origins', () => {
+      const { isOriginAllowed } = require('../security');
+
+      // Built-in production domains
+      assert.strictEqual(isOriginAllowed('https://pulsechat.tech'), true);
+      assert.strictEqual(isOriginAllowed('https://www.pulsechat.tech'), true);
+      assert.strictEqual(isOriginAllowed('https://pulsechat.tech/'), true);
+
+      // Same-origin host matching
+      assert.strictEqual(isOriginAllowed('https://custom-host.azurewebsites.net', { headers: { host: 'custom-host.azurewebsites.net' } }), true);
+
+      // Local / LAN development origins in non-production
+      assert.strictEqual(isOriginAllowed('http://localhost:3000'), true);
+      assert.strictEqual(isOriginAllowed('http://127.0.0.1:5173'), true);
+      assert.strictEqual(isOriginAllowed('http://192.168.1.50:3000'), true);
+
+      // Strictly blocks unauthorized public third-party origins
+      assert.strictEqual(isOriginAllowed('https://evil.attacker.com'), false);
+      assert.strictEqual(isOriginAllowed('https://fake-pulsechat.tech'), false);
+      assert.strictEqual(isOriginAllowed('https://malicious-site.org:8080'), false);
+      assert.strictEqual(isOriginAllowed('not-a-valid-url'), false);
+    });
   });
 });

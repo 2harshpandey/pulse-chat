@@ -81,7 +81,7 @@ Configure these in `backend/.env`. Never commit the actual `.env` file to versio
 | `ADMIN_SECRET` | **Yes** | Secret header token used to authorize protected admin REST endpoints |
 | `SESSION_SECRET` | Optional | Custom session signing key (auto-derived from `ADMIN_SECRET` if omitted) |
 | `PORT` | Optional | HTTP & WebSocket server port (defaults to `8080`) |
-| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (e.g. `http://localhost:3000`) |
+| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
 | `CLOUDINARY_CLOUD_NAME` | Optional | Cloudinary cloud name for media storage |
 | `CLOUDINARY_API_KEY` | Optional | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Optional | Cloudinary API secret |
