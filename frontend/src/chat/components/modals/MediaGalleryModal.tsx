@@ -359,7 +359,18 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           return;
         }
       } else {
-        // Photo / GIF zoom & copy shortcuts
+        // Photo / GIF fullscreen, zoom & copy shortcuts
+        if (lowerKey === 'f') {
+          e.preventDefault();
+          const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+          if (!fsEl) {
+            const target = overlayRef.current;
+            (target?.requestFullscreen?.() || (target as any)?.webkitRequestFullscreen?.())?.catch?.(() => {});
+          } else {
+            (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
+          }
+          return;
+        }
         if (e.key === '+' || e.key === '=') {
           if (zoom.canZoomIn) {
             e.preventDefault();
@@ -389,6 +400,9 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
       // Full-screen viewer action shortcuts (Reply, Download, Delete; explicitly NOT reactions)
       if (lowerKey === 'r' && onSetReply) {
         e.preventDefault();
+        if (document.fullscreenElement || (document as any).webkitFullscreenElement) {
+          void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
+        }
         onSetReply(currentItem);
         onClose();
         return;
@@ -403,6 +417,9 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
         if (e.shiftKey) {
           if (e.key === 'Delete' && onDeleteForEveryone && canDeleteForEveryone?.(currentItem)) {
             e.preventDefault();
+            if (activeItems.length <= 1 && (document.fullscreenElement || (document as any).webkitFullscreenElement)) {
+              void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
+            }
             onDeleteForEveryone(currentItem.id);
             if (activeItems.length <= 1) onClose();
           }
@@ -410,6 +427,9 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
         }
         if (onDeleteForMe) {
           e.preventDefault();
+          if (activeItems.length <= 1 && (document.fullscreenElement || (document as any).webkitFullscreenElement)) {
+            void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
+          }
           onDeleteForMe(currentItem.id);
           if (activeItems.length <= 1) onClose();
         } else if (onInitiateDelete) {
@@ -597,6 +617,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
   return (
     <MediaGalleryOverlay
       ref={overlayRef}
+      data-media-gallery-overlay="true"
       tabIndex={-1}
       style={{ outline: 'none' }}
       role="dialog"

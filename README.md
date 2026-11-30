@@ -111,7 +111,7 @@ Available on non-touch desktop/laptop devices (also shown on button hover toolti
 - **Navigation & Toggles**: `Alt+B` (Jump or cycle pinned banner), `Alt+O` (Switch Online or Media tab), `Alt+M` (Toggle notification sound), `Alt+↓` or `End` (Go to bottom)
 - **Playback Speed (Active Audio or Video)**: `Alt+[` (Decrease), `Alt+]` (Increase)
 - **Active Video (In-Chat & Fullscreen)**: `P` (Play or Pause), `M` (Mute), `F` (Fullscreen), `L` (Loop), `I` (Picture in Picture in fullscreen or grouped media album modal), `←` or `→` (Seek ±10s)
-- **Full-Screen Media Viewer, Lightbox & Single Fullscreen Media**: `Shift+←` or `Shift+→` (Switch album items on video; `←` or `→` on photos or GIFs), `+` or `-` (Zoom in or out on photos or GIFs), `C` (Copy photo or GIF), `R` (Reply), `D` (Download), `Del` (Delete for me), `Shift+Del` (Delete for everyone, when eligible), `Esc` (Exit fullscreen or close viewer)
+- **Full-Screen Media Viewer, Lightbox & Single Fullscreen Media**: `F` (Fullscreen for videos, photos, and GIFs), `Shift+←` or `Shift+→` (Switch album items on video; `←` or `→` on photos or GIFs), `+` or `-` (Zoom in or out on photos or GIFs), `C` (Copy photo or GIF), `R` (Reply), `D` (Download), `Del` (Delete for me), `Shift+Del` (Delete for everyone, when eligible), `Esc` (Exit fullscreen or close viewer)
 - **Room Actions**: `Alt+Shift+C` (Clear Chat), `Alt+Shift+L` (Logout), `Esc` (Exit select mode or close active overlay)
 
 ---

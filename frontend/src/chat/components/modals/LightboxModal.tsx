@@ -76,8 +76,20 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       if (activeEl && overlayRef.current?.contains(activeEl) && isEditableElement(activeEl)) return;
 
       if (e.key === 'Escape') {
+        if (document.fullscreenElement || (document as any).webkitFullscreenElement) return;
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+        if (!fsEl) {
+          const target = overlayRef.current;
+          (target?.requestFullscreen?.() || (target as any)?.webkitRequestFullscreen?.())?.catch?.(() => {});
+        } else {
+          (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
+        }
         return;
       }
       if ((e.key === '+' || e.key === '=') && canZoomIn) {
@@ -105,7 +117,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const isZoomed = transform.scale > PHOTO_LIGHTBOX_MIN_SCALE + 0.001;
 
   return (
-    <Lightbox ref={overlayRef} tabIndex={-1} style={{ outline: 'none' }} onClick={onClose}>
+    <Lightbox ref={overlayRef} data-lightbox-overlay="true" tabIndex={-1} style={{ outline: 'none' }} onClick={onClose}>
       <LightboxCloseButton
         type="button"
         aria-label="Close photo viewer"

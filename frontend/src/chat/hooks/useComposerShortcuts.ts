@@ -211,12 +211,20 @@ export function useComposerShortcuts({
   // - Printable character (when outside inputs): focus composer automatically
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if ((e as any).isComposing || e.keyCode === 229) return;
+      if (typeof document !== 'undefined' && (document.fullscreenElement || (document as any).webkitFullscreenElement)) return;
       if (document.activeElement === messageInputRef.current) return;
       const tag = (document.activeElement as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement as HTMLElement)?.isContentEditable) return;
-      if (isSelectModeActive || !!lightboxUrl || isDeleteConfirmationVisible || isUserListVisible) return;
+      if (isSelectModeActive || !!lightboxUrl || isDeleteConfirmationVisible || isUserListVisible || showFilePreview) return;
+      if (
+        typeof document !== 'undefined' &&
+        document.querySelector('[data-media-gallery-overlay="true"], [data-lightbox-overlay="true"], [role="dialog"][aria-modal="true"]')
+      ) {
+        return;
+      }
       const isMobileOS = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
         typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
       );
@@ -234,7 +242,7 @@ export function useComposerShortcuts({
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [isSelectModeActive, lightboxUrl, isDeleteConfirmationVisible, isUserListVisible, messageInputRef, tryEditLastSentMessage]);
+  }, [isSelectModeActive, lightboxUrl, isDeleteConfirmationVisible, isUserListVisible, showFilePreview, messageInputRef, tryEditLastSentMessage]);
 
   return { tryEditLastSentMessage };
 }

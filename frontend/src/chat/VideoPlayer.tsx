@@ -30,6 +30,11 @@ interface ActiveVideoController {
 }
 
 let activeVideoController: ActiveVideoController | null = null;
+let suppressNextFsExitFocus = false;
+
+export const suppressNextFullscreenExitFocus = (): void => {
+  suppressNextFsExitFocus = true;
+};
 
 export const stepActiveVideoSpeed = (delta: -1 | 1): boolean => {
   if (!activeVideoController) return false;
@@ -792,9 +797,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
         // and blur any focused button inside the player to avoid viewport nudging.
         if (wasThisVideoFullscreen && container) {
           wasThisVideoFullscreen = false;
-          const activeEl = document.activeElement as HTMLElement | null;
-          if (!activeEl || activeEl === document.body || container.contains(activeEl)) {
-            if (activeEl && container.contains(activeEl)) {
+          if (suppressNextFsExitFocus) {
+            suppressNextFsExitFocus = false;
+          } else {
+            const activeEl = document.activeElement as HTMLElement | null;
+            if (activeEl && activeEl !== container) {
               activeEl.blur();
             }
             container.focus({ preventScroll: true });

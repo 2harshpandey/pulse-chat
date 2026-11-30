@@ -21,6 +21,7 @@ import {
   hasActiveVideoForPlaybackKeys,
   isActiveVideoFullscreen,
   getActiveVideoMessage,
+  suppressNextFullscreenExitFocus,
 } from './chat/VideoPlayer';
 import {
   DragDropOverlay,
@@ -169,7 +170,8 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             if (fsMsg && !fsMsg.isDeleted) {
               if (lowerKey === 'r') {
                 e.preventDefault();
-                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+                suppressNextFullscreenExitFocus();
+                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
                 c.setIsUserListVisible(false);
                 if (c.selection.isSelectModeActive) c.selection.handleCancelSelectMode();
                 c.msgs.handleSetReply(fsMsg);

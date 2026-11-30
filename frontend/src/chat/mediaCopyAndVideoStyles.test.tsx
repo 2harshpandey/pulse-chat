@@ -1703,6 +1703,11 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
 
     fireEvent.keyDown(window, { key: '+' });
     expect(onZoomIn).toHaveBeenCalledTimes(1);
+    const lightboxOverlay = document.querySelector('[data-lightbox-overlay="true"]') as HTMLElement;
+    const reqFsMock = vi.fn().mockResolvedValue(undefined);
+    lightboxOverlay.requestFullscreen = reqFsMock;
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(reqFsMock).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onLightboxClose).toHaveBeenCalledTimes(1);
     unmountLightbox();
