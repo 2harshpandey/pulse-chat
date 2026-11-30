@@ -1137,8 +1137,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   }, [resetControlsTimer, scheduleVolumeClose]);
 
   const handleContainerTap = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Ignore clicks on control buttons
-    if ((e.target as HTMLElement).closest('button, input, [data-cvp-controls]')) return;
+    // Ignore clicks on control buttons or synthetic download links
+    if ((e.target as HTMLElement).closest('a, button, input, [data-cvp-controls]')) return;
     if (isSelectModeActive) return;
 
     const now = Date.now();

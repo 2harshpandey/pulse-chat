@@ -121,11 +121,10 @@ export const downloadFile = async (
     anchor.rel = 'noopener noreferrer';
     anchor.style.display = 'none';
     anchor.tabIndex = -1;
-    const anchorHost =
-      document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : document.body;
-    anchorHost.appendChild(anchor);
+    anchor.addEventListener('click', (ev) => ev.stopPropagation(), { once: true });
+    document.body.appendChild(anchor);
     anchor.click();
-    anchorHost.removeChild(anchor);
+    document.body.removeChild(anchor);
   };
 
   let parsed: URL;

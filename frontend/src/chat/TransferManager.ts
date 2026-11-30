@@ -555,11 +555,10 @@ class TransferManager {
       link.download = filename;
       link.style.display = 'none';
       link.tabIndex = -1;
-      const anchorHost =
-        document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : document.body;
-      anchorHost.appendChild(link);
+      link.addEventListener('click', (ev) => ev.stopPropagation(), { once: true });
+      document.body.appendChild(link);
       link.click();
-      anchorHost.removeChild(link);
+      document.body.removeChild(link);
       setTimeout(() => window.URL.revokeObjectURL(objectUrl), 30_000);
 
       this.transfers.delete(messageId);
