@@ -4,6 +4,7 @@ import { isNonTouchDevice, isPhotoOrGif, isGifMessage, hasMediaAttachment, copyI
 import { MessageActionMenuPortal } from './components/message/MessageActionMenuPortal';
 import { MediaGalleryModal } from './components/modals/MediaGalleryModal';
 import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
+import { FullEmojiPickerModal } from './components/modals/FullEmojiPickerModal';
 import { ChatFooter, type ChatFooterProps } from './components/ChatFooter';
 import { CVPBottomRow, CVPIconBtn } from './styles/chat.video.styles';
 import { VideoPlayer } from './VideoPlayer';
@@ -1388,5 +1389,28 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(writeTextMock).not.toHaveBeenCalled();
     expect(onToast).toHaveBeenCalledWith('Failed to copy image');
+  });
+
+  it('FullEmojiPickerModal preserves default picker dimensions (does not pass undefined height/width) and closes on Escape', async () => {
+    const onClose = vi.fn();
+    render(
+      <FullEmojiPickerModal
+        isOpen={true}
+        isMobileView={false}
+        isDark={true}
+        onClose={onClose}
+        onEmojiSelect={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      const pickerRoot = document.querySelector('.epr-main') as HTMLElement | null;
+      expect(pickerRoot).not.toBeNull();
+      // emoji-picker-react applies default 450px height when height prop is not overwritten with undefined
+      expect(pickerRoot?.style.height).toBe('450px');
+    });
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

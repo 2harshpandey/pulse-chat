@@ -9,6 +9,9 @@ import {
 // --- EMOJI PANEL ---
 export const EmojiPickerWrapper = styled.div`
   animation: ${fastPopIn} 0.12s cubic-bezier(0.2, 0, 0, 1) forwards;
+  .epr-main {
+    max-height: 100% !important;
+  }
 `;
 
 /** WhatsApp-style bottom panel for emoji pickers on mobile.

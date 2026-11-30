@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { EmojiClickData } from 'emoji-picker-react';
 import { LazyEmojiPicker } from '../LazyEmojiPicker';
 import { MobileEmojiPanel, EmojiPickerWrapper } from '../../Chat.styles';
@@ -21,6 +21,19 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
   onEmojiSelect,
   pickerRef,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
@@ -49,6 +62,7 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
             isDark={isDark}
             autoFocusSearch={false}
             width="100%"
+            height="42dvh"
             lazyLoadEmojis={true}
           />
         </MobileEmojiPanel>
@@ -61,6 +75,7 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
             left: '50%',
             transform: 'translateX(-50%)',
             maxHeight: 'calc(var(--app-height, 100dvh) - 20px)',
+            overflow: 'hidden',
             zIndex: 1200,
           }}
         >

@@ -470,6 +470,45 @@ export function useChatController({ isMe, isTempLink }: UseChatControllerProps =
     };
   }, []);
 
+  // Exit select mode on Escape when no higher-priority modal or overlay is open
+  useEffect(() => {
+    if (!selection.isSelectModeActive) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (
+        selection.isDeleteConfirmationVisible ||
+        selection.isReportModalVisible ||
+        Boolean(reactions.fullEmojiPickerPosition) ||
+        Boolean(reactions.reactionPickerData) ||
+        Boolean(reactions.reactionsPopup) ||
+        Boolean(media.lightboxUrl) ||
+        media.showFilePreview ||
+        media.showGifPicker ||
+        Boolean(media.mediaGallery) ||
+        Boolean(composer.emojiPickerPosition)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      selection.handleCancelSelectMode();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [
+    selection.isSelectModeActive,
+    selection.isDeleteConfirmationVisible,
+    selection.isReportModalVisible,
+    selection.handleCancelSelectMode,
+    reactions.fullEmojiPickerPosition,
+    reactions.reactionPickerData,
+    reactions.reactionsPopup,
+    media.lightboxUrl,
+    media.showFilePreview,
+    media.showGifPicker,
+    media.mediaGallery,
+    composer.emojiPickerPosition,
+  ]);
+
   // Close User List if switching to mobile view
   useEffect(() => {
     if (viewport.isMobileView || !userContext?.profile) {

@@ -26,8 +26,8 @@ const LazyPickerImpl = React.lazy(async () => {
       autoFocusSearch={autoFocusSearch}
       theme={isDark ? mod.Theme.DARK : mod.Theme.LIGHT}
       emojiStyle={mod.EmojiStyle.NATIVE}
-      width={width}
-      height={height}
+      {...(width !== undefined ? { width } : {})}
+      {...(height !== undefined ? { height } : {})}
       lazyLoadEmojis={lazyLoadEmojis}
     />
   );
