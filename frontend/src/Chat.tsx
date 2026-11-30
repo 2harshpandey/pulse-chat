@@ -118,7 +118,15 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         }
         if (e.key === 'End' && !c.media.lightboxUrl && !c.media.showFilePreview && !c.media.mediaGallery) {
           e.preventDefault();
-          c.viewport.scrollToBottom('smooth', true);
+          const shouldForceBottom =
+            !c.msgs.hasMoreNewerMessagesRef.current && c.viewport.quoteJumpReturnStackRef.current.length === 0;
+          c.composer.handleScrollToBottomButtonClick({
+            preventDefault: () => {},
+            stopPropagation: () => {},
+          } as React.MouseEvent<HTMLButtonElement>);
+          if (shouldForceBottom) {
+            c.viewport.forceScrollToBottomAsync(true);
+          }
           return;
         }
         // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
@@ -200,7 +208,15 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         }
         if (e.key === 'ArrowDown' || e.code === 'ArrowDown') {
           e.preventDefault();
-          c.viewport.scrollToBottom('smooth', true);
+          const shouldForceBottom =
+            !c.msgs.hasMoreNewerMessagesRef.current && c.viewport.quoteJumpReturnStackRef.current.length === 0;
+          c.composer.handleScrollToBottomButtonClick({
+            preventDefault: () => {},
+            stopPropagation: () => {},
+          } as React.MouseEvent<HTMLButtonElement>);
+          if (shouldForceBottom) {
+            c.viewport.forceScrollToBottomAsync(true);
+          }
           return;
         }
         if (e.code === 'KeyE' || lowerKey === 'e') {

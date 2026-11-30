@@ -413,8 +413,13 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
         return;
       }
       if (e.code === 'KeyP' || key === 'p') {
-        // Play recorded audio ONLY when recording is paused (matches the play button behavior)
-        if (recorder.isRecording && recorder.isPaused && !previewSnapshot && !isFinalizingRecordingRef.current) {
+        // Play / pause / replay voice preview (only available when recording is paused or preview is open)
+        if (previewSnapshot) {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('pulse:toggle-voice-preview-playback'));
+          return;
+        }
+        if (recorder.isRecording && recorder.isPaused && !isFinalizingRecordingRef.current) {
           e.preventDefault();
           void handleOpenVoicePreview();
         }

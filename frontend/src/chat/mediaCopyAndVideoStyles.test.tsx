@@ -10,6 +10,7 @@ import { CVPBottomRow, CVPIconBtn } from './styles/chat.video.styles';
 import { VideoPlayer, stepActiveVideoSpeed } from './VideoPlayer';
 import { audioCoordinator } from './components/message/AudioMessagePlayer';
 import { UserSidebar } from './components/UserSidebar';
+import { VoiceNotePreviewBar } from './components/VoiceNotePreviewBar';
 import { MessageItem } from './MessageItem';
 import type { Message } from './types';
 
@@ -1564,5 +1565,36 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     fireEvent.keyDown(window, { key: 'r' });
     expect(onSetReply).toHaveBeenCalledWith(expect.objectContaining({ id: 'vid-1' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles and replays VoiceNotePreviewBar playback on pulse:toggle-voice-preview-playback (Alt+P)', async () => {
+    const playSpy = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined as any);
+    const pauseSpy = vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+
+    const { container } = render(
+      <VoiceNotePreviewBar
+        previewUrl="blob:http://localhost/voice-preview-alt-p"
+        duration={5}
+        waveform={[0.4, 0.7, 0.5]}
+        autoPlay={true}
+        initiallyPlaying={true}
+        onDiscard={vi.fn()}
+        onResumeRecording={vi.fn()}
+      />
+    );
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    Object.defineProperty(audio, 'paused', { value: false, configurable: true });
+
+    // Initially playing -> Alt+P event pauses playback
+    fireEvent(window, new CustomEvent('pulse:toggle-voice-preview-playback'));
+    expect(pauseSpy).toHaveBeenCalled();
+
+    // Paused -> Alt+P event resumes playback
+    fireEvent(window, new CustomEvent('pulse:toggle-voice-preview-playback'));
+    expect(playSpy).toHaveBeenCalled();
+
+    playSpy.mockRestore();
+    pauseSpy.mockRestore();
   });
 });

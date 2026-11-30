@@ -330,6 +330,14 @@ export const VoiceNotePreviewBar: React.FC<VoiceNotePreviewBarProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    const handleTogglePreviewPlayback = () => {
+      togglePlayPause();
+    };
+    window.addEventListener('pulse:toggle-voice-preview-playback', handleTogglePreviewPlayback);
+    return () => window.removeEventListener('pulse:toggle-voice-preview-playback', handleTogglePreviewPlayback);
+  }, [togglePlayPause]);
+
   const handleWaveformKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       e.preventDefault();
