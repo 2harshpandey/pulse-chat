@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import type { Message, ReactionsPopupData } from '../../types';
 import { filterValidReactions } from '../../constants';
-import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId } from '../../utils';
+import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId, isEditableElement } from '../../utils';
 import { VideoPlayer, controlActiveVideo } from '../../VideoPlayer';
 import { MediaDownloadButton } from '../message';
 import { usePhotoZoom } from '../../hooks/usePhotoZoom';
@@ -83,6 +83,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
   const requestedLoadIdsRef = useRef<Set<string>>(new Set());
   // Stable media URL per slide to prevent swapping video source mid-playback
   const activeMediaUrlRef = useRef<{ id: string; url: string } | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const thumbsRowRef = useRef<HTMLDivElement>(null);
   const thumbRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
@@ -277,17 +278,28 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
     setCurrentIndex((prev) => Math.min(activeItems.length - 1, prev + 1));
   }, [activeItems.length]);
 
+  // Focus the modal overlay when opened so background composer focus never blocks viewer shortcuts
+  useEffect(() => {
+    if (!isOpen) return;
+    const overlay = overlayRef.current;
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && (!overlay || !overlay.contains(activeEl))) {
+      activeEl.blur();
+    }
+    overlay?.focus({ preventScroll: true });
+  }, [isOpen]);
+
   // Keyboard navigation & full-screen media viewer shortcuts
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const activeEl = document.activeElement as HTMLElement | null;
-      const tag = activeEl?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
+      if (activeEl && overlayRef.current?.contains(activeEl) && isEditableElement(activeEl)) return;
 
       if (e.key === 'Escape') {
+        if (document.fullscreenElement) return;
         e.preventDefault();
         onClose();
         return;
@@ -579,6 +591,9 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
 
   return (
     <MediaGalleryOverlay
+      ref={overlayRef}
+      tabIndex={-1}
+      style={{ outline: 'none' }}
       role="dialog"
       aria-modal="true"
       aria-label="Media gallery"

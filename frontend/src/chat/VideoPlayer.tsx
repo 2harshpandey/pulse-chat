@@ -49,8 +49,7 @@ export const controlActiveVideo = (action: VideoAction): boolean => {
 };
 
 export const hasActiveVideoForPlaybackKeys = (): boolean => {
-  if (!activeVideoController) return false;
-  return activeVideoController.isPlaying() || activeVideoController.isGalleryOrFullscreen();
+  return Boolean(activeVideoController);
 };
 
 export interface VideoPlayerProps {
@@ -396,9 +395,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     };
     const onPause = () => {
       if (isScrubbingRef.current) return;
-      if (!isGalleryMode && activeVideoController?.id === playerSpeedTokenRef.current) {
-        activeVideoController = null;
-      }
       clearBufferingDelay();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -415,9 +411,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       if (video.loop) {
         setIsPlaying(true);
         return;
-      }
-      if (!isGalleryMode && activeVideoController?.id === playerSpeedTokenRef.current) {
-        activeVideoController = null;
       }
       setIsPlaying(false);
       setShowControls(true);
@@ -517,34 +510,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       video.removeEventListener('error', onError);
     };
   }, [resetControlsTimer, autoPlay, fallbackUrl, hasTriedFallback, applyVisualProgress]);
-
-  // Fullscreen change tracking
-  useEffect(() => {
-    const handleFSChange = () => {
-      const fsElement = (document.fullscreenElement || (document as any).webkitFullscreenElement) as Element | null;
-      const container = containerRef.current;
-      const isThisVideoFullscreen = Boolean(
-        fsElement &&
-        container &&
-        (fsElement === container || container.contains(fsElement))
-      );
-
-      setIsFullscreen(isThisVideoFullscreen);
-      if (!isThisVideoFullscreen && !fsElement) {
-        // On exit: blur any focused element within the player to prevent 
-        // focus-restoration from nudging the chat viewport.
-        if (document.activeElement && container && container.contains(document.activeElement)) {
-          (document.activeElement as HTMLElement).blur();
-        }
-      }
-    };
-    document.addEventListener('fullscreenchange', handleFSChange);
-    document.addEventListener('webkitfullscreenchange', handleFSChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFSChange);
-      document.removeEventListener('webkitfullscreenchange', handleFSChange);
-    };
-  }, [onFullscreenEnter]);
 
   // Auto-pause video when scrolled off-screen (unless in PiP mode or gallery modal)
   useEffect(() => {
@@ -780,6 +745,41 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       }
     };
   }, [isGalleryMode, registerActiveVideoController]);
+
+  // Fullscreen change tracking
+  useEffect(() => {
+    const handleFSChange = () => {
+      const fsElement = (document.fullscreenElement || (document as any).webkitFullscreenElement) as Element | null;
+      const container = containerRef.current;
+      const isThisVideoFullscreen = Boolean(
+        fsElement &&
+        container &&
+        (fsElement === container || container.contains(fsElement))
+      );
+
+      setIsFullscreen(isThisVideoFullscreen);
+      if (isThisVideoFullscreen && container) {
+        registerActiveVideoController();
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (activeEl && !container.contains(activeEl)) {
+          activeEl.blur();
+        }
+        container.focus({ preventScroll: true });
+      } else if (!isThisVideoFullscreen && !fsElement) {
+        // On exit: blur any focused element within the player to prevent 
+        // focus-restoration from nudging the chat viewport.
+        if (document.activeElement && container && container.contains(document.activeElement)) {
+          (document.activeElement as HTMLElement).blur();
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFSChange);
+    document.addEventListener('webkitfullscreenchange', handleFSChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFSChange);
+      document.removeEventListener('webkitfullscreenchange', handleFSChange);
+    };
+  }, [onFullscreenEnter, registerActiveVideoController]);
 
   const cycleSpeed = () => {
     const nextIdx = (speedIdx + 1) % SPEEDS.length;
@@ -1108,11 +1108,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   const isTouchDevice =
     (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+  const showShortcutTooltips = isNonTouchDevice() && (isFullscreen || isGalleryMode);
 
   return (
     <VideoPlayerWrapper onContextMenu={(e) => e.preventDefault()} onPointerDown={() => onPointerDown?.()}>
       <CVPContainer
         ref={containerRef}
+        tabIndex={-1}
+        style={{ outline: 'none' }}
         onPointerDown={(e) => {
           lastPointerTypeRef.current = e.pointerType || 'mouse';
           preserveKeyboardFocus(e);
@@ -1306,7 +1309,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
               onPointerDown={preserveKeyboardFocus}
               onMouseDown={preserveKeyboardFocus}
               onClick={togglePlay}
-              title={isNonTouchDevice() ? (isPlaying ? 'Pause (P)' : 'Play (P)') : (isPlaying ? 'Pause' : 'Play')}
+              title={showShortcutTooltips ? (isPlaying ? 'Pause (P)' : 'Play (P)') : (isPlaying ? 'Pause' : 'Play')}
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying
@@ -1316,7 +1319,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             </CVPIconBtn>
 
             {/* Skip back 10s - counter-clockwise arrow + crisp vector 10 */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(-10)} title={isNonTouchDevice() ? 'Back 10s (←)' : 'Back 10s'} aria-label="Back 10 seconds">
+            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(-10)} title={showShortcutTooltips ? 'Back 10s (←)' : 'Back 10s'} aria-label="Back 10 seconds">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                 <polyline points="3 3.5 3 8 7.5 8" />
@@ -1326,7 +1329,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             </CVPIconBtn>
 
             {/* Skip forward 10s - clockwise arrow + crisp vector 10 */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(10)} title={isNonTouchDevice() ? 'Forward 10s (→)' : 'Forward 10s'} aria-label="Forward 10 seconds">
+            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(10)} title={showShortcutTooltips ? 'Forward 10s (→)' : 'Forward 10s'} aria-label="Forward 10 seconds">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
                 <polyline points="21 3.5 21 8 16.5 8" />
@@ -1348,7 +1351,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
                 onMouseDown={preserveKeyboardFocus}
                 onClick={toggleMute}
                 title={
-                  isNonTouchDevice()
+                  showShortcutTooltips
                     ? (isMuted ? 'Unmute (M)' : 'Mute (M)')
                     : (isMuted ? 'Unmute' : 'Mute')
                 }
@@ -1392,7 +1395,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
                 onMouseDown={preserveKeyboardFocus}
                 onClick={toggleLoop}
                 title={
-                  isNonTouchDevice()
+                  showShortcutTooltips
                     ? (isLooping ? 'Loop on (L)' : 'Loop off (L)')
                     : (isLooping ? 'Loop on' : 'Loop off')
                 }
@@ -1425,7 +1428,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             )}
 
             {/* Playback speed */}
-            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title={isNonTouchDevice() ? 'Playback speed (Alt+[ / Alt+] to adjust)' : 'Playback speed'} aria-label="Playback speed">
+            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title={showShortcutTooltips ? 'Playback speed (Alt+[ / Alt+] to adjust)' : 'Playback speed'} aria-label="Playback speed">
               {SPEEDS[speedIdx]}x
             </CVPSpeedBtn>
 
@@ -1435,7 +1438,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
               onMouseDown={preserveKeyboardFocus}
               onClick={toggleFullscreen}
               title={
-                isNonTouchDevice()
+                showShortcutTooltips
                   ? (isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)')
                   : (isFullscreen ? 'Exit fullscreen' : 'Fullscreen')
               }

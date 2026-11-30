@@ -22,6 +22,22 @@ export const preserveKeyboardFocus = (e: React.PointerEvent | React.MouseEvent):
 export const nonTouchTabIndex = (desktopIndex: number = 0): number | undefined =>
   (isTouchDevice() ? undefined : desktopIndex);
 
+/**
+ * Returns true if `el` is a text-editable form control or contentEditable element
+ * (excluding non-text inputs like range sliders, checkboxes, radios, and buttons).
+ */
+export const isEditableElement = (el: HTMLElement | null): boolean => {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (el as HTMLInputElement).type?.toLowerCase();
+    return !['range', 'checkbox', 'radio', 'file', 'button', 'submit', 'reset'].includes(type);
+  }
+  return false;
+};
+
 const FOCUSABLE_FORM_OR_EDIT_SELECTOR = [
   'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"])',
   'textarea',

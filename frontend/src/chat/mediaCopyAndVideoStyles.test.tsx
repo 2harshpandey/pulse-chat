@@ -3,11 +3,12 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { isNonTouchDevice, isPhotoOrGif, isGifMessage, hasMediaAttachment, copyImageToClipboard } from './utils';
 import { MessageActionMenuPortal } from './components/message/MessageActionMenuPortal';
 import { MediaGalleryModal } from './components/modals/MediaGalleryModal';
+import { LightboxModal } from './components/modals/LightboxModal';
 import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
 import { FullEmojiPickerModal } from './components/modals/FullEmojiPickerModal';
 import { ChatFooter, type ChatFooterProps } from './components/ChatFooter';
 import { CVPBottomRow, CVPIconBtn } from './styles/chat.video.styles';
-import { VideoPlayer, stepActiveVideoSpeed } from './VideoPlayer';
+import { VideoPlayer, stepActiveVideoSpeed, hasActiveVideoForPlaybackKeys, controlActiveVideo } from './VideoPlayer';
 import { audioCoordinator } from './components/message/AudioMessagePlayer';
 import { UserSidebar } from './components/UserSidebar';
 import { VoiceNotePreviewBar } from './components/VoiceNotePreviewBar';
@@ -1439,8 +1440,13 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     });
     expect(video.playbackRate).toBe(1);
     fireEvent.pause(video);
-    expect(stepActiveVideoSpeed(1)).toBe(false);
+    expect(hasActiveVideoForPlaybackKeys()).toBe(true);
+    act(() => {
+      expect(stepActiveVideoSpeed(1)).toBe(true);
+    });
+    expect(video.playbackRate).toBe(1.25);
     unmount();
+    expect(stepActiveVideoSpeed(1)).toBe(false);
   });
 
   it('toggles UserSidebar between Online and Media tabs on pulse:toggle-sidebar-tab event', () => {
@@ -1596,5 +1602,108 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
 
     playSpy.mockRestore();
     pauseSpy.mockRestore();
+  });
+
+  it('shows VideoPlayer shortcut tooltips only in fullscreen/gallery mode, not inline in chat', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const { rerender, unmount } = render(
+      <VideoPlayer src="https://res.cloudinary.com/demo/video/upload/sample.mp4" isGalleryMode={false} />
+    );
+
+    expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s');
+    expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s');
+    expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute');
+    expect(screen.getByRole('button', { name: 'Playback speed' }).getAttribute('title')).toBe('Playback speed');
+    expect(screen.getByRole('button', { name: 'Fullscreen' }).getAttribute('title')).toBe('Fullscreen');
+
+    rerender(
+      <VideoPlayer src="https://res.cloudinary.com/demo/video/upload/sample.mp4" isGalleryMode={true} />
+    );
+
+    expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s (←)');
+    expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s (→)');
+    expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute (M)');
+    expect(screen.getByRole('button', { name: 'Playback speed' }).getAttribute('title')).toBe('Playback speed (Alt+[ / Alt+] to adjust)');
+    expect(screen.getByRole('button', { name: 'Fullscreen' }).getAttribute('title')).toBe('Fullscreen (F)');
+    expect(controlActiveVideo('mute')).toBe(true);
+    unmount();
+  });
+
+  it('MediaGalleryModal and LightboxModal shortcuts work even when background textarea had focus', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const bgInput = document.createElement('textarea');
+    bgInput.id = 'chat-message-input';
+    document.body.appendChild(bgInput);
+    bgInput.focus();
+    expect(document.activeElement).toBe(bgInput);
+
+    const onGalleryClose = vi.fn();
+    const onLightboxClose = vi.fn();
+    const onZoomIn = vi.fn();
+
+    const vidMsg: Message = {
+      id: 'vid-bg-focus',
+      userId: 'u1',
+      username: 'Alice',
+      timestamp: new Date().toISOString(),
+      type: 'video',
+      url: 'https://res.cloudinary.com/demo/video/upload/v1.mp4',
+    };
+
+    const { unmount: unmountGallery } = render(
+      <MediaGalleryModal
+        isOpen={true}
+        items={[vidMsg]}
+        initialIndex={0}
+        autoPlayVideo={false}
+        onClose={onGalleryClose}
+        currentUserId="u1"
+      />
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onGalleryClose).toHaveBeenCalledTimes(1);
+    unmountGallery();
+
+    bgInput.focus();
+    const { unmount: unmountLightbox } = render(
+      <LightboxModal
+        url="https://res.cloudinary.com/demo/image/upload/sample.jpg"
+        transform={{ x: 0, y: 0, scale: 1 }}
+        isInteracting={false}
+        canZoomIn={true}
+        canZoomOut={false}
+        onClose={onLightboxClose}
+        onZoomIn={onZoomIn}
+        onZoomOut={vi.fn()}
+      />
+    );
+
+    fireEvent.keyDown(window, { key: '+' });
+    expect(onZoomIn).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onLightboxClose).toHaveBeenCalledTimes(1);
+    unmountLightbox();
+    bgInput.remove();
   });
 });

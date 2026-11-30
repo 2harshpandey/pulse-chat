@@ -8,6 +8,7 @@ import {
   getSessionToken,
   getSignedTokenUserId,
   getStoredRoomProfile,
+  isEditableElement,
   isNonTouchDevice,
   usePreserveVirtualKeyboard,
 } from './chat/utils';
@@ -84,9 +85,12 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e as any).isComposing || e.keyCode === 229) return;
       const activeEl = document.activeElement as HTMLElement | null;
-      const tag = activeEl?.tagName;
+      const fsElement =
+        typeof document !== 'undefined'
+          ? ((document.fullscreenElement || (document as any).webkitFullscreenElement) as Element | null)
+          : null;
       const isTypingInField =
-        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(activeEl?.isContentEditable);
+        isEditableElement(activeEl) && (!fsElement || fsElement.contains(activeEl));
 
       const isBlockingModalOpen = Boolean(
         c.media.mediaGallery ||

@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { PHOTO_LIGHTBOX_MIN_SCALE } from '../../constants';
-import { sanitizeMediaUrl, isNonTouchDevice, copyImageToClipboard } from '../../utils';
+import { sanitizeMediaUrl, isNonTouchDevice, copyImageToClipboard, isEditableElement } from '../../utils';
 import {
   Lightbox,
   LightboxCloseButton,
@@ -56,14 +56,24 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   imageRef,
 }) => {
   const safeUrl = sanitizeMediaUrl(url);
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!url) return;
+    const overlay = overlayRef.current;
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && (!overlay || !overlay.contains(activeEl))) {
+      activeEl.blur();
+    }
+    overlay?.focus({ preventScroll: true });
+  }, [url]);
 
   useEffect(() => {
     if (!url || !isNonTouchDevice()) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const activeEl = document.activeElement as HTMLElement | null;
-      const tag = activeEl?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
+      if (activeEl && overlayRef.current?.contains(activeEl) && isEditableElement(activeEl)) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -95,7 +105,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const isZoomed = transform.scale > PHOTO_LIGHTBOX_MIN_SCALE + 0.001;
 
   return (
-    <Lightbox onClick={onClose}>
+    <Lightbox ref={overlayRef} tabIndex={-1} style={{ outline: 'none' }} onClick={onClose}>
       <LightboxCloseButton
         type="button"
         aria-label="Close photo viewer"
