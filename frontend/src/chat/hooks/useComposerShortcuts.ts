@@ -2,7 +2,7 @@ import React, { useEffect, useCallback } from 'react';
 import type { Message, Gif, PresenceActivity } from '../types';
 import { isTouchDevice } from '../constants';
 import { findLastEditableSentMessage } from '../utils';
-import { hasActiveVideoForPlaybackKeys, isActiveVideoFullscreen } from '../VideoPlayer';
+import { hasActiveVideoForPlaybackKeys, isActiveVideoFullscreen, getVideoTimelinePercentFromKey } from '../VideoPlayer';
 
 interface UseComposerShortcutsProps {
   userId: string;
@@ -245,7 +245,13 @@ export function useComposerShortcuts({
           lower === 'm' ||
           lower === 'f' ||
           lower === 'l' ||
-          (isActiveVideoFullscreen() && (lower === 'i' || lower === 'r' || lower === 'd' || lower === ' ' || e.code === 'Space')))
+          (isActiveVideoFullscreen() &&
+            (lower === 'i' ||
+              lower === 'r' ||
+              lower === 'd' ||
+              lower === ' ' ||
+              e.code === 'Space' ||
+              getVideoTimelinePercentFromKey(e) !== null)))
       ) {
         return;
       }

@@ -18,6 +18,8 @@ import { audioCoordinator } from './chat/components/message';
 import {
   stepActiveVideoSpeed,
   controlActiveVideo,
+  seekActiveVideoToPercent,
+  getVideoTimelinePercentFromKey,
   hasActiveVideoForPlaybackKeys,
   isActiveVideoFullscreen,
   getActiveVideoMessage,
@@ -183,6 +185,13 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             return;
           }
           if (!isBlockingModalOpen && isActiveVideoFullscreen()) {
+            const timelinePercent = getVideoTimelinePercentFromKey(e);
+            if (timelinePercent !== null) {
+              e.preventDefault();
+              e.stopPropagation();
+              seekActiveVideoToPercent(timelinePercent);
+              return;
+            }
             const fsMsg = getActiveVideoMessage();
             if (fsMsg && !fsMsg.isDeleted) {
               if (lowerKey === 'r') {

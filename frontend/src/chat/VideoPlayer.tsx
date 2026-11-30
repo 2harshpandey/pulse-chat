@@ -26,6 +26,7 @@ interface ActiveVideoController {
   isGalleryOrFullscreen: () => boolean;
   getMessage: () => Message | null;
   stepSpeed: (delta: -1 | 1) => void;
+  seekPercent: (percent: number) => void;
   perform: (action: VideoAction) => void;
 }
 
@@ -54,6 +55,23 @@ export const controlActiveVideo = (action: VideoAction): boolean => {
   } catch {
     return false;
   }
+};
+
+export const seekActiveVideoToPercent = (percent: number): boolean => {
+  if (!activeVideoController) return false;
+  try {
+    activeVideoController.seekPercent(percent);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const getVideoTimelinePercentFromKey = (e: KeyboardEvent): number | null => {
+  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (/^[0-9]$/.test(e.key)) return Number(e.key) * 10;
+  const digitMatch = /^Digit([0-9])$/.exec(e.code || '');
+  return digitMatch ? Number(digitMatch[1]) * 10 : null;
 };
 
 export const hasActiveVideoForPlaybackKeys = (): boolean => {
@@ -676,12 +694,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     }
   };
 
-  const skip = (sec: number) => {
+  const seekToTime = (targetTime: number) => {
     setShowPausedFrameOverlay(false);
     const v = videoRef.current;
     if (!v) return;
-    const dur = v.duration || durationRef.current || 0;
-    const newTime = Math.min(Math.max(v.currentTime + sec, 0), dur);
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : durationRef.current || 0;
+    const newTime = Math.min(Math.max(targetTime, 0), dur);
     v.currentTime = newTime;
     applyVisualProgress(newTime, dur);
     lastCommittedSecondRef.current = Math.floor(newTime);
@@ -692,6 +710,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       { toTime: Math.round(newTime), duration: Math.round(dur) },
       { debounceMs: 400, debounceKey: 'video_seek' }
     );
+  };
+
+  const skip = (sec: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    seekToTime(v.currentTime + sec);
+  };
+
+  const seekToPercent = (percent: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : durationRef.current || 0;
+    if (dur <= 0 && percent > 0) return;
+    const clampedRatio = Math.min(Math.max(percent, 0), 100) / 100;
+    seekToTime(dur * clampedRatio);
   };
 
   const toggleMute = () => {
@@ -724,6 +757,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   isFullscreenRef.current = isFullscreen;
   const isGalleryModeRef = useRef(Boolean(isGalleryMode));
   isGalleryModeRef.current = Boolean(isGalleryMode);
+
+  const seekToPercentRef = useRef(seekToPercent);
+  seekToPercentRef.current = seekToPercent;
 
   const performVideoActionRef = useRef<(action: VideoAction) => void>(() => {});
   performVideoActionRef.current = (action: VideoAction) => {
@@ -764,6 +800,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       isGalleryOrFullscreen: () => isGalleryModeRef.current || isFullscreenRef.current || Boolean(document.fullscreenElement),
       getMessage: () => messageRef.current,
       stepSpeed: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
+      seekPercent: (percent: number) => seekToPercentRef.current(percent),
       perform: (action: VideoAction) => performVideoActionRef.current(action),
     };
   }, []);

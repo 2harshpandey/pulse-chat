@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import type { Message, ReactionsPopupData } from '../../types';
 import { filterValidReactions } from '../../constants';
 import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId, isEditableElement } from '../../utils';
-import { VideoPlayer, controlActiveVideo } from '../../VideoPlayer';
+import { VideoPlayer, controlActiveVideo, seekActiveVideoToPercent, getVideoTimelinePercentFromKey } from '../../VideoPlayer';
 import { MediaDownloadButton } from '../message';
 import { usePhotoZoom } from '../../hooks/usePhotoZoom';
 import { isVideoMedia } from '../../../shared/mediaTypes';
@@ -361,6 +361,13 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           e.preventDefault();
           e.stopPropagation();
           controlActiveVideo('pip');
+          return;
+        }
+        const timelinePercent = getVideoTimelinePercentFromKey(e);
+        if (timelinePercent !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          seekActiveVideoToPercent(timelinePercent);
           return;
         }
       } else {

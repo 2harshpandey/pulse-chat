@@ -8,7 +8,7 @@ import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
 import { FullEmojiPickerModal } from './components/modals/FullEmojiPickerModal';
 import { ChatFooter, type ChatFooterProps } from './components/ChatFooter';
 import { CVPBottomRow, CVPIconBtn } from './styles/chat.video.styles';
-import { VideoPlayer, stepActiveVideoSpeed, hasActiveVideoForPlaybackKeys, controlActiveVideo } from './VideoPlayer';
+import { VideoPlayer, stepActiveVideoSpeed, hasActiveVideoForPlaybackKeys, controlActiveVideo, seekActiveVideoToPercent, getVideoTimelinePercentFromKey } from './VideoPlayer';
 import { audioCoordinator } from './components/message/AudioMessagePlayer';
 import { UserSidebar } from './components/UserSidebar';
 import { VoiceNotePreviewBar } from './components/VoiceNotePreviewBar';
@@ -1721,5 +1721,67 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     expect(onLightboxClose).toHaveBeenCalledTimes(1);
     unmountLightbox();
     bgInput.remove();
+  });
+
+  it('seeks video timeline from 0 (0%) to 9 (90%) via number keys in MediaGalleryModal and VideoPlayer', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    expect(getVideoTimelinePercentFromKey(new KeyboardEvent('keydown', { key: '0' }))).toBe(0);
+    expect(getVideoTimelinePercentFromKey(new KeyboardEvent('keydown', { key: '5' }))).toBe(50);
+    expect(getVideoTimelinePercentFromKey(new KeyboardEvent('keydown', { key: '9' }))).toBe(90);
+    expect(getVideoTimelinePercentFromKey(new KeyboardEvent('keydown', { key: '1', shiftKey: true }))).toBeNull();
+    expect(getVideoTimelinePercentFromKey(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'Numpad4' }))).toBeNull();
+
+    const vidMsg: Message = {
+      id: 'vid-seek-digits',
+      userId: 'u1',
+      username: 'Alice',
+      timestamp: new Date().toISOString(),
+      type: 'video',
+      url: 'https://res.cloudinary.com/demo/video/upload/v1.mp4',
+    };
+
+    const { container, unmount } = render(
+      <MediaGalleryModal
+        isOpen={true}
+        items={[vidMsg]}
+        initialIndex={0}
+        autoPlayVideo={false}
+        onClose={vi.fn()}
+        currentUserId="u1"
+      />
+    );
+
+    const videoEl = container.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(videoEl, 'duration', { value: 100, configurable: true });
+
+    const key5 = new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true });
+    window.dispatchEvent(key5);
+    expect(key5.defaultPrevented).toBe(true);
+    expect(videoEl.currentTime).toBe(50);
+
+    const key9 = new KeyboardEvent('keydown', { key: '9', bubbles: true, cancelable: true });
+    window.dispatchEvent(key9);
+    expect(key9.defaultPrevented).toBe(true);
+    expect(videoEl.currentTime).toBe(90);
+
+    const key0 = new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true });
+    window.dispatchEvent(key0);
+    expect(key0.defaultPrevented).toBe(true);
+    expect(videoEl.currentTime).toBe(0);
+
+    expect(seekActiveVideoToPercent(30)).toBe(true);
+    expect(videoEl.currentTime).toBe(30);
+
+    unmount();
   });
 });
