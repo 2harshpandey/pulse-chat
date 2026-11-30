@@ -88,10 +88,33 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
       const isTypingInField =
         tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(activeEl?.isContentEditable);
 
+      const isBlockingModalOpen = Boolean(
+        c.media.mediaGallery ||
+        c.media.lightboxUrl ||
+        c.media.showFilePreview ||
+        c.selection.isDeleteConfirmationVisible ||
+        c.selection.isReportModalVisible ||
+        c.reactions.fullEmojiPickerPosition ||
+        c.reactions.reactionsPopup
+      );
+
+      const triggerGoToBottom = () => {
+        const shouldForceBottom =
+          !c.msgs.hasMoreNewerMessagesRef.current && c.viewport.quoteJumpReturnStackRef.current.length === 0;
+        c.composer.handleScrollToBottomButtonClick({
+          preventDefault: () => {},
+          stopPropagation: () => {},
+        } as React.MouseEvent<HTMLButtonElement>);
+        if (shouldForceBottom) {
+          c.viewport.forceScrollToBottomAsync(true);
+        }
+      };
+
       const lowerKey = e.key.toLowerCase();
 
-      // Ctrl+K / Cmd+K -> Search messages (works from anywhere)
+      // Ctrl+K / Cmd+K -> Search messages (works from anywhere when no blocking modal is open)
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyK' || lowerKey === 'k')) {
+        if (isBlockingModalOpen) return;
         e.preventDefault();
         handleOpenSearch();
         return;
@@ -100,6 +123,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
       // Single-key shortcuts when not typing in an input/textarea
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingInField) {
         if (e.key === '/') {
+          if (isBlockingModalOpen) return;
           e.preventDefault();
           handleOpenSearch();
           return;
@@ -116,17 +140,9 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           }
           return;
         }
-        if (e.key === 'End' && !c.media.lightboxUrl && !c.media.showFilePreview && !c.media.mediaGallery) {
+        if (e.key === 'End' && !isBlockingModalOpen) {
           e.preventDefault();
-          const shouldForceBottom =
-            !c.msgs.hasMoreNewerMessagesRef.current && c.viewport.quoteJumpReturnStackRef.current.length === 0;
-          c.composer.handleScrollToBottomButtonClick({
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          } as React.MouseEvent<HTMLButtonElement>);
-          if (shouldForceBottom) {
-            c.viewport.forceScrollToBottomAsync(true);
-          }
+          triggerGoToBottom();
           return;
         }
         // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
@@ -192,6 +208,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         if (e.code === 'KeyB' || lowerKey === 'b') {
+          if (isBlockingModalOpen) return;
           if (c.msgs.pinnedMessages && c.msgs.pinnedMessages.length > 0) {
             e.preventDefault();
             void c.handleJumpToNextPinned();
@@ -199,6 +216,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         if (e.code === 'KeyO' || lowerKey === 'o') {
+          if (isBlockingModalOpen) return;
           e.preventDefault();
           if (!c.isUserListVisible) {
             c.setIsUserListVisible(true);
@@ -207,20 +225,13 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         if (e.key === 'ArrowDown' || e.code === 'ArrowDown') {
+          if (isBlockingModalOpen) return;
           e.preventDefault();
-          const shouldForceBottom =
-            !c.msgs.hasMoreNewerMessagesRef.current && c.viewport.quoteJumpReturnStackRef.current.length === 0;
-          c.composer.handleScrollToBottomButtonClick({
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          } as React.MouseEvent<HTMLButtonElement>);
-          if (shouldForceBottom) {
-            c.viewport.forceScrollToBottomAsync(true);
-          }
+          triggerGoToBottom();
           return;
         }
         if (e.code === 'KeyE' || lowerKey === 'e') {
-          if (c.selection.isSelectModeActive) return;
+          if (c.selection.isSelectModeActive || isBlockingModalOpen) return;
           e.preventDefault();
           c.composer.setIsPlusMenuOpen(false);
           if (c.composer.emojiPickerPosition) {
@@ -233,7 +244,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         if (e.code === 'KeyG' || lowerKey === 'g') {
-          if (c.selection.isSelectModeActive) return;
+          if (c.selection.isSelectModeActive || isBlockingModalOpen) return;
           e.preventDefault();
           c.composer.setIsPlusMenuOpen(false);
           if (c.media.showGifPicker) {
@@ -245,7 +256,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         if (e.code === 'KeyF' || lowerKey === 'f') {
-          if (c.selection.isSelectModeActive) return;
+          if (c.selection.isSelectModeActive || isBlockingModalOpen) return;
           e.preventDefault();
           c.composer.setIsPlusMenuOpen(false);
           c.media.notifyNativeFilePickerOpen();
