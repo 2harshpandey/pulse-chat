@@ -142,7 +142,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           return;
         }
         // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
-        if (!c.media.mediaGallery && !c.media.lightboxUrl && hasActiveVideoForPlaybackKeys()) {
+        if (!c.media.mediaGallery && !c.media.lightboxUrl && !c.media.showFilePreview && hasActiveVideoForPlaybackKeys()) {
           if (e.key === 'ArrowLeft') {
             e.preventDefault();
             e.stopPropagation();
