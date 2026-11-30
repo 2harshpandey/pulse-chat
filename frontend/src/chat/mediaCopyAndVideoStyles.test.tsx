@@ -1620,6 +1620,10 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
       <VideoPlayer src="https://res.cloudinary.com/demo/video/upload/sample.mp4" isGalleryMode={false} />
     );
 
+    const getControlBarPlayBtn = () =>
+      screen.getAllByRole('button', { name: 'Play' }).find((b) => b.hasAttribute('title'));
+
+    expect(getControlBarPlayBtn()?.getAttribute('title')).toBe('Play');
     expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s');
     expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s');
     expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute');
@@ -1630,6 +1634,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
       <VideoPlayer src="https://res.cloudinary.com/demo/video/upload/sample.mp4" isGalleryMode={true} />
     );
 
+    expect(getControlBarPlayBtn()?.getAttribute('title')).toBe('Play (Space or P)');
     expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s (←)');
     expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s (→)');
     expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute (M)');
@@ -1682,6 +1687,10 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
         currentUserId="u1"
       />
     );
+
+    const spaceEv = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    window.dispatchEvent(spaceEv);
+    expect(spaceEv.defaultPrevented).toBe(true);
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onGalleryClose).toHaveBeenCalledTimes(1);

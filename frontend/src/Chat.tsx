@@ -141,52 +141,45 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
         if (!c.media.mediaGallery && !c.media.lightboxUrl && hasActiveVideoForPlaybackKeys()) {
           if (e.key === 'ArrowLeft') {
-            if (controlActiveVideo('seekBack')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('seekBack');
             return;
           }
           if (e.key === 'ArrowRight') {
-            if (controlActiveVideo('seekForward')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('seekForward');
             return;
           }
-          if (lowerKey === 'p') {
-            if (controlActiveVideo('playPause')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+          if (lowerKey === 'p' || ((e.key === ' ' || e.code === 'Space') && isActiveVideoFullscreen())) {
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('playPause');
             return;
           }
           if (lowerKey === 'm') {
-            if (controlActiveVideo('mute')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('mute');
             return;
           }
           if (lowerKey === 'f') {
-            if (controlActiveVideo('fullscreen')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('fullscreen');
             return;
           }
           if (lowerKey === 'l') {
-            if (controlActiveVideo('loop')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('loop');
             return;
           }
           if (lowerKey === 'i' && !isBlockingModalOpen && isActiveVideoFullscreen()) {
-            if (controlActiveVideo('pip')) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            controlActiveVideo('pip');
             return;
           }
           if (!isBlockingModalOpen && isActiveVideoFullscreen()) {

@@ -245,7 +245,7 @@ export function useComposerShortcuts({
           lower === 'm' ||
           lower === 'f' ||
           lower === 'l' ||
-          (isActiveVideoFullscreen() && (lower === 'i' || lower === 'r' || lower === 'd')))
+          (isActiveVideoFullscreen() && (lower === 'i' || lower === 'r' || lower === 'd' || lower === ' ' || e.code === 'Space')))
       ) {
         return;
       }

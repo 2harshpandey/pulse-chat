@@ -1391,7 +1391,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
               onPointerDown={preserveKeyboardFocus}
               onMouseDown={preserveKeyboardFocus}
               onClick={togglePlay}
-              title={showShortcutTooltips ? (isPlaying ? 'Pause (P)' : 'Play (P)') : (isPlaying ? 'Pause' : 'Play')}
+              title={showShortcutTooltips ? (isPlaying ? 'Pause (Space or P)' : 'Play (Space or P)') : (isPlaying ? 'Pause' : 'Play')}
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying

@@ -333,32 +333,42 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
 
       // Video playback shortcuts inside full-screen viewer
       if (isVideo) {
-        if (lowerKey === 'p') {
+        if (lowerKey === 'p' || e.key === ' ' || e.code === 'Space') {
           e.preventDefault();
+          e.stopPropagation();
           controlActiveVideo('playPause');
           return;
         }
         if (lowerKey === 'm') {
           e.preventDefault();
+          e.stopPropagation();
           controlActiveVideo('mute');
           return;
         }
         if (lowerKey === 'f') {
           e.preventDefault();
+          e.stopPropagation();
           controlActiveVideo('fullscreen');
           return;
         }
         if (lowerKey === 'l') {
           e.preventDefault();
+          e.stopPropagation();
           controlActiveVideo('loop');
           return;
         }
         if (lowerKey === 'i') {
           e.preventDefault();
+          e.stopPropagation();
           controlActiveVideo('pip');
           return;
         }
       } else {
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         // Photo / GIF fullscreen, zoom & copy shortcuts
         if (lowerKey === 'f') {
           e.preventDefault();
