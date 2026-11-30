@@ -1847,6 +1847,19 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(audioEl.currentTime).toBe(42);
 
+    // ArrowUp / ArrowDown steps audio volume by ±10%
+    audioEl.volume = 0.5;
+    audioEl.muted = false;
+    const downEvt = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    window.dispatchEvent(downEvt);
+    expect(downEvt.defaultPrevented).toBe(true);
+    expect(audioEl.volume).toBeCloseTo(0.4, 2);
+
+    const upEvt = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+    window.dispatchEvent(upEvt);
+    expect(upEvt.defaultPrevented).toBe(true);
+    expect(audioEl.volume).toBeCloseTo(0.5, 2);
+
     // Speed, Mute, and Loop controls
     const speedBtn = screen.getByRole('button', { name: 'Playback speed' });
     fireEvent.click(speedBtn);

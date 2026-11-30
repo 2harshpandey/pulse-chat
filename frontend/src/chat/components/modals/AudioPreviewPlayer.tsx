@@ -84,6 +84,8 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
   isLoopingRef.current = isLooping;
   const speedIdxRef = useRef(speedIdx);
   speedIdxRef.current = speedIdx;
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
 
   // Decode waveform peaks & fallback duration via Web Audio API when supported
   useEffect(() => {
@@ -375,6 +377,30 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
     setIsMuted(nextVol === 0);
   };
 
+  const stepVolume = useCallback((delta: number) => {
+    const audio = audioRef.current;
+    const current = typeof audio?.volume === 'number' ? audio.volume : volumeRef.current;
+    const next = Math.round(Math.min(1, Math.max(0, current + delta)) * 100) / 100;
+    if (audio) {
+      try {
+        audio.volume = next;
+        if (delta > 0 && audio.muted && next > 0) audio.muted = false;
+        if (next === 0) audio.muted = true;
+      } catch {}
+      setIsMuted(audio.muted);
+    } else {
+      if (delta > 0 && next > 0) setIsMuted(false);
+      if (next === 0) setIsMuted(true);
+    }
+    setVolume(next);
+  }, []);
+
+  const handleVolumeWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    stepVolume(e.deltaY < 0 ? 0.05 : -0.05);
+  };
+
   const handleTimelinePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (hasError) return;
     const targetEl = timelineRef.current || e.currentTarget;
@@ -455,6 +481,20 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
         toggleLoop();
         return;
       }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation();
+        stepVolume(0.1);
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        stepVolume(-0.1);
+        return;
+      }
+
       const isRangeInput =
         activeEl?.tagName === 'INPUT' && (activeEl as HTMLInputElement).type?.toLowerCase() === 'range';
 
@@ -479,7 +519,7 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [togglePlay, toggleMute, toggleLoop, seekBySeconds, seekToPercent, stepSpeed]);
+  }, [togglePlay, toggleMute, toggleLoop, seekBySeconds, seekToPercent, stepSpeed, stepVolume]);
 
   const progressRatio = duration > 0 ? Math.min(Math.max(currentTime / duration, 0), 1) : 0;
   const progressPercent = `${(progressRatio * 100).toFixed(2)}%`;
@@ -585,11 +625,11 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
       )}
 
       <AudioPreviewControlsRow>
-        <AudioPreviewVolumeGroup>
+        <AudioPreviewVolumeGroup onWheel={handleVolumeWheel}>
           <AudioPreviewIconBtn
             type="button"
             onClick={toggleMute}
-            title={showTooltips ? (isMuted ? 'Unmute (M)' : 'Mute (M)') : (isMuted ? 'Unmute' : 'Mute')}
+            title={showTooltips ? (isMuted ? 'Unmute (M) · ↑/↓ Volume' : 'Mute (M) · ↑/↓ Volume') : (isMuted ? 'Unmute' : 'Mute')}
             aria-label={isMuted ? 'Unmute' : 'Mute'}
             disabled={hasError}
           >
@@ -615,6 +655,7 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
             value={isMuted ? 0 : volume}
             onChange={handleVolumeChange}
             aria-label="Volume"
+            title={showTooltips ? 'Volume (↑/↓)' : 'Volume'}
             disabled={hasError}
           />
         </AudioPreviewVolumeGroup>
