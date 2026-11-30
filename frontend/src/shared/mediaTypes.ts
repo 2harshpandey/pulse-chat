@@ -61,7 +61,8 @@ export const isImageMedia = (item?: MediaLikeInput | null): boolean => {
   return IMAGE_URL_RE.test(url) || IMAGE_EXT_RE.test(name);
 };
 
-export const classifyUploadFile = (file: { name?: string; type?: string }): 'image' | 'video' | 'audio' | 'file' => {
+export const classifyUploadFile = (file?: { name?: string; type?: string } | null): 'image' | 'video' | 'audio' | 'file' => {
+  if (!file) return 'file';
   const name = file.name || '';
   const type = file.type || '';
   const isVoiceContainer = name.toLowerCase().includes('voice') && VOICE_CONTAINER_URL_RE.test(name);
