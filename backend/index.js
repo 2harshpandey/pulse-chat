@@ -17,12 +17,48 @@ const { initWebSocket } = require('./websocket');
 const authRouter = require('./routes/auth');
 const roomsRouter = require('./routes/rooms');
 
-// Process-level safety: log uncaught rejections and exceptions without crashing process
+// Process-level safety: log unhandled rejections, and log + gracefully exit on uncaughtException
+let isShuttingDown = false;
 process.on('unhandledRejection', (reason, promise) => {
   logger.error('Unhandled Rejection at:', { promise, reason: reason instanceof Error ? reason.stack : reason });
 });
 process.on('uncaughtException', (err) => {
-  logger.error('Uncaught Exception thrown:', { error: err.stack || err.message });
+  logger.error('Uncaught Exception thrown:', { error: err?.stack || err?.message || String(err) });
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  // Force exit after 5s so Azure App Service restarts a clean worker even if handles hang
+  const forceExitTimer = setTimeout(() => process.exit(1), 5000);
+  if (typeof forceExitTimer.unref === 'function') forceExitTimer.unref();
+
+  const closeResources = async () => {
+    try {
+      if (typeof wss !== 'undefined' && wss) {
+        if (wss.clients) {
+          for (const client of wss.clients) {
+            try {
+              client.terminate();
+            } catch (_) {}
+          }
+        }
+        await new Promise((resolve) => wss.close(resolve));
+      }
+    } catch (_) {}
+    try {
+      if (typeof server !== 'undefined' && server && server.listening) {
+        await new Promise((resolve) => server.close(resolve));
+      }
+    } catch (_) {}
+    try {
+      if (mongoose.connection && mongoose.connection.readyState !== 0) {
+        await mongoose.connection.close(false);
+      }
+    } catch (_) {}
+  };
+
+  void closeResources().finally(() => {
+    process.exit(1);
+  });
 });
 
 // ---------------------------------------------------------------------------
