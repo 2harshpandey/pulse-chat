@@ -1425,7 +1425,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             )}
 
             {/* Playback speed */}
-            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title={isNonTouchDevice() ? 'Playback speed ([ / ] to adjust)' : 'Playback speed'} aria-label="Playback speed">
+            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title={isNonTouchDevice() ? 'Playback speed (Alt+[ / Alt+] to adjust)' : 'Playback speed'} aria-label="Playback speed">
               {SPEEDS[speedIdx]}x
             </CVPSpeedBtn>
 

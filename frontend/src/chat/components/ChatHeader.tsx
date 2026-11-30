@@ -174,7 +174,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onMouseDown={isSearchActive ? preserveKeyboardFocus : undefined}
             onClick={onOpenSearch}
             style={{ cursor: 'pointer' }}
-            title={isNonTouchDevice() ? 'Search messages (/ or Ctrl+K)' : undefined}
+            title={isNonTouchDevice() ? 'Search messages (Ctrl+K)' : undefined}
             aria-label="Search messages"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '18px', height: '18px' }}>

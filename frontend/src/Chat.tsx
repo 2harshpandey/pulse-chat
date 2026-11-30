@@ -122,24 +122,6 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
 
       // Single-key shortcuts when not typing in an input/textarea
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingInField) {
-        if (e.key === '/') {
-          if (isBlockingModalOpen) return;
-          e.preventDefault();
-          handleOpenSearch();
-          return;
-        }
-        if (e.key === '[' || e.code === 'BracketLeft') {
-          if (audioCoordinator.stepActiveSpeed(-1) || stepActiveVideoSpeed(-1)) {
-            e.preventDefault();
-          }
-          return;
-        }
-        if (e.key === ']' || e.code === 'BracketRight') {
-          if (audioCoordinator.stepActiveSpeed(1) || stepActiveVideoSpeed(1)) {
-            e.preventDefault();
-          }
-          return;
-        }
         if (e.key === 'End' && !isBlockingModalOpen) {
           e.preventDefault();
           triggerGoToBottom();
