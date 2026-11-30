@@ -123,6 +123,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   messageRef.current = message ?? null;
   const containerRef = useRef<HTMLDivElement>(null!);
   const videoRef = useRef<HTMLVideoElement>(null!);
+  const pausedFrameCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [showPausedFrameOverlay, setShowPausedFrameOverlay] = useState(false);
   const timelineWrapperRef = useRef<HTMLDivElement>(null!);
   const timelineFillRef = useRef<HTMLDivElement>(null);
   const timelineThumbRef = useRef<HTMLDivElement>(null);
@@ -332,6 +334,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       }
     };
     const onSeeked = () => {
+      setShowPausedFrameOverlay(false);
       if (isScrubbingRef.current && queuedSeekTimeRef.current !== null && !video.seeking) {
         const nextTime = queuedSeekTimeRef.current;
         queuedSeekTimeRef.current = null;
@@ -400,6 +403,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       }
     };
     const onPlay = () => {
+      setShowPausedFrameOverlay(false);
       if (isScrubbingRef.current) return;
       registerActiveVideoController();
       clearBufferingDelay();
@@ -673,6 +677,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   };
 
   const skip = (sec: number) => {
+    setShowPausedFrameOverlay(false);
     const v = videoRef.current;
     if (!v) return;
     const dur = v.duration || durationRef.current || 0;
@@ -774,33 +779,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   // Fullscreen change tracking
   useEffect(() => {
     let wasThisVideoFullscreen = false;
-    let fsPaintRafId: number | null = null;
-    let fsPaintTimerId: ReturnType<typeof setTimeout> | null = null;
-
-    const clearFsPaintTimers = () => {
-      if (fsPaintRafId !== null) {
-        cancelAnimationFrame(fsPaintRafId);
-        fsPaintRafId = null;
-      }
-      if (fsPaintTimerId !== null) {
-        clearTimeout(fsPaintTimerId);
-        fsPaintTimerId = null;
-      }
-    };
-
-    const repaintPausedFullscreenFrame = () => {
-      const v = videoRef.current;
-      if (!v || !v.paused || v.readyState < 1) return;
-      const cur = Number.isFinite(v.currentTime) ? v.currentTime : 0;
-      const dur = Number.isFinite(v.duration) ? v.duration : (durationRef.current || 0);
-      try {
-        if (dur > 0.05) {
-          v.currentTime = cur > 0.04 ? cur - 0.005 : Math.min(dur - 0.01, cur + 0.01);
-        } else {
-          v.currentTime = cur === 0 ? 0.01 : cur;
-        }
-      } catch { }
-    };
 
     const handleFSChange = () => {
       const fsElement = (document.fullscreenElement || (document as any).webkitFullscreenElement) as Element | null;
@@ -812,7 +790,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       );
 
       setIsFullscreen(isThisVideoFullscreen);
-      clearFsPaintTimers();
       if (isThisVideoFullscreen && container) {
         wasThisVideoFullscreen = true;
         registerActiveVideoController();
@@ -821,17 +798,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
           activeEl.blur();
         }
         container.focus({ preventScroll: true });
-        // Chromium/Brave can drop the paused video surface when resizing a metadata-preloaded
-        // video into fullscreen; nudging currentTime after layout forces a clean frame repaint.
-        fsPaintRafId = requestAnimationFrame(() => {
-          fsPaintRafId = null;
-          repaintPausedFullscreenFrame();
-        });
-        fsPaintTimerId = setTimeout(() => {
-          fsPaintTimerId = null;
-          repaintPausedFullscreenFrame();
-        }, 140);
       } else if (!isThisVideoFullscreen && !fsElement) {
+        setShowPausedFrameOverlay(false);
         // On exit: keep focus off background inputs so pressing F immediately after re-enters fullscreen,
         // unless focus restore was explicitly suppressed (e.g. pressing R to reply).
         if (wasThisVideoFullscreen && container) {
@@ -853,7 +821,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     document.addEventListener('fullscreenchange', handleFSChange);
     document.addEventListener('webkitfullscreenchange', handleFSChange);
     return () => {
-      clearFsPaintTimers();
       document.removeEventListener('fullscreenchange', handleFSChange);
       document.removeEventListener('webkitfullscreenchange', handleFSChange);
     };
@@ -873,6 +840,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     const c = containerRef.current;
     if (!c) return;
     if (!document.fullscreenElement && !(document as any).webkitFullscreenElement) {
+      const v = videoRef.current;
+      const canvas = pausedFrameCanvasRef.current;
+      if (v && canvas && v.paused && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+        try {
+          canvas.width = v.videoWidth;
+          canvas.height = v.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight);
+            setShowPausedFrameOverlay(true);
+          }
+        } catch {
+          setShowPausedFrameOverlay(false);
+        }
+      }
       const activeEl = document.activeElement as HTMLElement | null;
       if (activeEl && !c.contains(activeEl)) {
         activeEl.blur();
@@ -1219,6 +1201,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
           playsInline
           onLoadedData={isOffscreenUnloaded ? undefined : onLoadedData}
           style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
+        />
+        <canvas
+          ref={pausedFrameCanvasRef}
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: isFullscreen && !isPlaying && showPausedFrameOverlay ? 'block' : 'none',
+          }}
         />
 
         {/* Processing overlay: shown while async server processing finishes for newly uploaded videos */}
