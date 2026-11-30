@@ -87,6 +87,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
     if (!isNonTouchDevice()) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if ((e as any).isComposing || e.keyCode === 229) return;
       const activeEl = document.activeElement as HTMLElement | null;
       const fsElement =
@@ -124,6 +125,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyK' || lowerKey === 'k')) {
         if (isBlockingModalOpen) return;
         e.preventDefault();
+        e.stopPropagation();
         handleOpenSearch();
         return;
       }
@@ -132,37 +134,59 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingInField) {
         if (e.key === 'End' && !isBlockingModalOpen) {
           e.preventDefault();
+          e.stopPropagation();
           triggerGoToBottom();
           return;
         }
         // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
         if (!c.media.mediaGallery && !c.media.lightboxUrl && hasActiveVideoForPlaybackKeys()) {
           if (e.key === 'ArrowLeft') {
-            if (controlActiveVideo('seekBack')) e.preventDefault();
+            if (controlActiveVideo('seekBack')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (e.key === 'ArrowRight') {
-            if (controlActiveVideo('seekForward')) e.preventDefault();
+            if (controlActiveVideo('seekForward')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (lowerKey === 'p') {
-            if (controlActiveVideo('playPause')) e.preventDefault();
+            if (controlActiveVideo('playPause')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (lowerKey === 'm') {
-            if (controlActiveVideo('mute')) e.preventDefault();
+            if (controlActiveVideo('mute')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (lowerKey === 'f') {
-            if (controlActiveVideo('fullscreen')) e.preventDefault();
+            if (controlActiveVideo('fullscreen')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (lowerKey === 'l') {
-            if (controlActiveVideo('loop')) e.preventDefault();
+            if (controlActiveVideo('loop')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (lowerKey === 'i' && !isBlockingModalOpen && isActiveVideoFullscreen()) {
-            if (controlActiveVideo('pip')) e.preventDefault();
+            if (controlActiveVideo('pip')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (!isBlockingModalOpen && isActiveVideoFullscreen()) {
@@ -170,6 +194,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             if (fsMsg && !fsMsg.isDeleted) {
               if (lowerKey === 'r') {
                 e.preventDefault();
+                e.stopPropagation();
                 suppressNextFullscreenExitFocus();
                 void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
                 c.setIsUserListVisible(false);
@@ -179,6 +204,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
               }
               if (lowerKey === 'd' && fsMsg.url) {
                 e.preventDefault();
+                e.stopPropagation();
                 const safeUrl = sanitizeMediaUrl(
                   (c.media.loadedMediaSrcById && c.media.loadedMediaSrcById[fsMsg.id]) || fsMsg.url
                 );
@@ -189,7 +215,8 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
               }
               if (e.key === 'Delete' || e.key === 'Backspace') {
                 e.preventDefault();
-                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+                e.stopPropagation();
+                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
                 c.selection.deleteForMe(fsMsg.id);
                 return;
               }
@@ -212,7 +239,8 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         const fsMsg = getActiveVideoMessage();
         if (fsMsg && !fsMsg.isDeleted && c.selection.computeCanDeleteForEveryone([fsMsg])) {
           e.preventDefault();
-          void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+          e.stopPropagation();
+          void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch?.(() => {});
           c.selection.deleteForEveryone(fsMsg.id);
           return;
         }
@@ -309,8 +337,8 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [c, handleLogout, handleOpenSearch]);
 
   return (

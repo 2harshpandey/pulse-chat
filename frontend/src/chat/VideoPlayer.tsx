@@ -774,6 +774,34 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   // Fullscreen change tracking
   useEffect(() => {
     let wasThisVideoFullscreen = false;
+    let fsPaintRafId: number | null = null;
+    let fsPaintTimerId: ReturnType<typeof setTimeout> | null = null;
+
+    const clearFsPaintTimers = () => {
+      if (fsPaintRafId !== null) {
+        cancelAnimationFrame(fsPaintRafId);
+        fsPaintRafId = null;
+      }
+      if (fsPaintTimerId !== null) {
+        clearTimeout(fsPaintTimerId);
+        fsPaintTimerId = null;
+      }
+    };
+
+    const repaintPausedFullscreenFrame = () => {
+      const v = videoRef.current;
+      if (!v || !v.paused || v.readyState < 1) return;
+      const cur = Number.isFinite(v.currentTime) ? v.currentTime : 0;
+      const dur = Number.isFinite(v.duration) ? v.duration : (durationRef.current || 0);
+      try {
+        if (dur > 0.05) {
+          v.currentTime = cur > 0.04 ? cur - 0.005 : Math.min(dur - 0.01, cur + 0.01);
+        } else {
+          v.currentTime = cur === 0 ? 0.01 : cur;
+        }
+      } catch { }
+    };
+
     const handleFSChange = () => {
       const fsElement = (document.fullscreenElement || (document as any).webkitFullscreenElement) as Element | null;
       const container = containerRef.current;
@@ -784,6 +812,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       );
 
       setIsFullscreen(isThisVideoFullscreen);
+      clearFsPaintTimers();
       if (isThisVideoFullscreen && container) {
         wasThisVideoFullscreen = true;
         registerActiveVideoController();
@@ -792,9 +821,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
           activeEl.blur();
         }
         container.focus({ preventScroll: true });
+        // Chromium/Brave can drop the paused video surface when resizing a metadata-preloaded
+        // video into fullscreen; nudging currentTime after layout forces a clean frame repaint.
+        fsPaintRafId = requestAnimationFrame(() => {
+          fsPaintRafId = null;
+          repaintPausedFullscreenFrame();
+        });
+        fsPaintTimerId = setTimeout(() => {
+          fsPaintTimerId = null;
+          repaintPausedFullscreenFrame();
+        }, 140);
       } else if (!isThisVideoFullscreen && !fsElement) {
         // On exit: keep focus off background inputs so pressing F immediately after re-enters fullscreen,
-        // and blur any focused button inside the player to avoid viewport nudging.
+        // unless focus restore was explicitly suppressed (e.g. pressing R to reply).
         if (wasThisVideoFullscreen && container) {
           wasThisVideoFullscreen = false;
           if (suppressNextFsExitFocus) {
@@ -814,6 +853,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     document.addEventListener('fullscreenchange', handleFSChange);
     document.addEventListener('webkitfullscreenchange', handleFSChange);
     return () => {
+      clearFsPaintTimers();
       document.removeEventListener('fullscreenchange', handleFSChange);
       document.removeEventListener('webkitfullscreenchange', handleFSChange);
     };
@@ -1175,7 +1215,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
         <video
           ref={videoRef}
           src={isOffscreenUnloaded ? undefined : sanitizeMediaUrl(effectiveSrc)}
-          preload={isOffscreenUnloaded ? 'none' : 'metadata'}
+          preload={isOffscreenUnloaded ? 'none' : (isFullscreen || isGalleryMode ? 'auto' : 'metadata')}
           playsInline
           onLoadedData={isOffscreenUnloaded ? undefined : onLoadedData}
           style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}

@@ -2,6 +2,7 @@ import React, { useEffect, useCallback } from 'react';
 import type { Message, Gif, PresenceActivity } from '../types';
 import { isTouchDevice } from '../constants';
 import { findLastEditableSentMessage } from '../utils';
+import { hasActiveVideoForPlaybackKeys, isActiveVideoFullscreen } from '../VideoPlayer';
 
 interface UseComposerShortcutsProps {
   userId: string;
@@ -234,6 +235,18 @@ export function useComposerShortcuts({
         if (document.activeElement === document.body && tryEditLastSentMessage()) {
           e.preventDefault();
         }
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (
+        hasActiveVideoForPlaybackKeys() &&
+        (lower === 'p' ||
+          lower === 'm' ||
+          lower === 'f' ||
+          lower === 'l' ||
+          (isActiveVideoFullscreen() && (lower === 'i' || lower === 'r' || lower === 'd')))
+      ) {
         return;
       }
 

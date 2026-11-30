@@ -108,8 +108,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         void copyImageToClipboard(safeUrl, undefined, { isGif });
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [url, safeUrl, canZoomIn, canZoomOut, onClose, onZoomIn, onZoomOut]);
 
   if (!url) return null;

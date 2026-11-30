@@ -553,9 +553,13 @@ class TransferManager {
       const link = document.createElement('a');
       link.href = objectUrl;
       link.download = filename;
-      document.body.appendChild(link);
+      link.style.display = 'none';
+      link.tabIndex = -1;
+      const anchorHost =
+        document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : document.body;
+      anchorHost.appendChild(link);
       link.click();
-      document.body.removeChild(link);
+      anchorHost.removeChild(link);
       setTimeout(() => window.URL.revokeObjectURL(objectUrl), 30_000);
 
       this.transfers.delete(messageId);
