@@ -992,17 +992,6 @@ export const ConfirmationModal = styled.div`
   }
 `;
 
-export const ConfirmationContent = styled.div`
-  background: var(--bg-elevated); padding: 2rem; border-radius: 16px; text-align: center;
-  animation: ${fastPopIn} 0.12s cubic-bezier(0.2, 0, 0, 1) forwards;
-  will-change: transform, opacity;
-  box-shadow: 0 25px 60px rgba(0,0,0,0.2);
-  border: 1px solid var(--border-primary);
-  [data-theme='dark'] & { box-shadow: 0 25px 60px rgba(0,0,0,0.5); }
-  h3 { margin-bottom: 1rem; color: var(--text-heading); }
-  div { display: flex; gap: 1rem; justify-content: center; }
-`;
-
 export const DeleteDialogOverlay = styled.div`
   position: fixed;
   top: var(--app-offset-top, 0px);

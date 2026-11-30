@@ -1,4 +1,5 @@
 import type { TempLinkData } from './types';
+import { isGiphyUrl } from '../chat/utils';
 import {
   AUDIO_EXT_RE,
   PHOTO_ONLY_EXT_RE,
@@ -9,6 +10,8 @@ import {
   VIDEO_TAG_RE,
   DOC_ADMIN_TAG_RE,
 } from '../shared/mediaTypes';
+
+export { isGiphyUrl };
 
 /**
  * Sanitizes a URL before using it as an href/src attribute.
@@ -21,16 +24,6 @@ export const sanitizeUrl = (url: string | undefined | null): string => {
     return parsed.href;
   } catch {
     return '';
-  }
-};
-
-export const isGiphyUrl = (url: string | undefined | null): boolean => {
-  if (!url) return false;
-  try {
-    const { hostname } = new URL(url);
-    return hostname === 'giphy.com' || hostname.endsWith('.giphy.com');
-  } catch {
-    return false;
   }
 };
 

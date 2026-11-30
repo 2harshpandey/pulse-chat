@@ -370,26 +370,6 @@ export const MediaSizeBadge = styled.span`
   }
 `;
 
-/* Small inline download button for videos and file cards */
-export const InlineDownloadBtn = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
-  padding: 4px 10px;
-  background: rgba(0,0,0,0.06);
-  border: 1px solid rgba(0,0,0,0.09);
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: inherit;
-  opacity: 0.7;
-  transition: opacity 0.15s, background 0.15s;
-  &:hover { opacity: 1; background: rgba(0,0,0,0.12); }
-  svg { width: 13px; height: 13px; flex-shrink: 0; }
-`;
-
 /* - WhatsApp-style File Preview Modal - */
 export const FilePreviewModal = styled.div`
   position: fixed;
@@ -1415,37 +1395,5 @@ export const MediaGalleryThumb = styled.div<{ $active: boolean }>`
     object-fit: cover;
     display: block;
     pointer-events: none;
-  }
-`;
-
-export const MediaAlbumDownloadBadge = styled.div<{ $visible?: boolean }>`
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  background: rgba(15, 23, 42, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 20px;
-  color: #f8fafc;
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  white-space: nowrap;
-  animation: ${fadeIn} 0.2s ease-out;
-
-  svg {
-    width: 13px;
-    height: 13px;
-    color: #38bdf8;
-    animation: spin 0.85s linear infinite;
-    flex-shrink: 0;
   }
 `;

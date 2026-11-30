@@ -1,6 +1,6 @@
 import styled, { css } from 'styled-components';
 import { slideUp, tabContentFade, cardEntrance, badgePop, pulse, emptyFloat } from './admin.animations';
-import { Input, SelectWrapper, Select, Button } from './admin.layout.styles';
+import { Input, SelectWrapper, Select } from './admin.layout.styles';
 
 export const TabContainer = styled.div`
   display: flex;
@@ -445,88 +445,6 @@ export const FilterToggleButton = styled.button<{ $open: boolean; $hasActive?: b
 export const MessageFilterCollapse = styled.div<{ $open: boolean }>`
   display: ${(p: any) => (p.$open ? 'block' : 'none')};
   animation: ${(p: any) => (p.$open ? slideUp : 'none')} 0.22s ease;
-`;
-
-export const PremiumExportButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.25rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 8px;
-  white-space: nowrap;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  letter-spacing: -0.01em;
-
-  /* Light mode (default): High-contrast enterprise cobalt blue */
-  background-color: #2563eb;
-  color: #ffffff;
-  border: 1px solid #1d4ed8;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-
-  &:hover {
-    background-color: #1d4ed8;
-    border-color: #1e40af;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
-    transform: translateY(-1px);
-  }
-
-  &:active {
-    background-color: #1e40af;
-    transform: translateY(0);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  }
-
-  /* Dark mode: Deep royal sapphire with crisp accent border */
-  [data-theme='dark'] & {
-    background-color: #1e40af;
-    color: #ffffff;
-    border: 1px solid #3b82f6;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-
-    &:hover {
-      background-color: #2563eb;
-      border-color: #60a5fa;
-      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
-      transform: translateY(-1px);
-    }
-
-    &:active {
-      background-color: #1d4ed8;
-      transform: translateY(0);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    }
-  }
-
-  &:disabled {
-    background-color: #94a3af;
-    border-color: #94a3af;
-    color: #f1f5f9;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-    opacity: 0.6;
-  }
-
-  svg {
-    width: 15px;
-    height: 15px;
-    stroke-width: 2.2;
-    flex-shrink: 0;
-    transition: transform 0.2s ease;
-  }
-
-  &:hover svg {
-    transform: translateY(1px);
-  }
-
-  @media (max-width: 600px) {
-    padding: 0.55rem 0.95rem;
-    font-size: 0.825rem;
-  }
 `;
 
 export const ActivityLogContainer = styled.div`
@@ -1158,28 +1076,4 @@ export const CustomTimeInput = styled.input`
   color: var(--text-primary);
   transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
   &:focus { outline: none; border-color: var(--border-focus); }
-`;
-
-export const ClearHistoryButton = styled(Button)`
-  background-color: #e53e3e;
-  flex-shrink: 0;
-  &:hover { background-color: #c53030; }
-`;
-
-export const DeleteRoomButton = styled(Button)`
-  background-color: #991b1b;
-  color: white;
-  border: none;
-  flex-shrink: 0;
-  transition: all 0.2s;
-  &:hover { 
-    background-color: #7f1d1d; 
-    box-shadow: 0 4px 12px rgba(153, 27, 27, 0.4);
-  }
-`;
-
-export const HideFrontendButton = styled(Button)`
-  background-color: #d97706;
-  flex-shrink: 0;
-  &:hover { background-color: #b45309; }
 `;

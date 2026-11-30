@@ -321,37 +321,6 @@ const hashPassword = (password) => {
 };
 
 /**
- * Verifies a password against a stored password or hash.
- * Supports:
- *  1. scrypt hashed passwords (`scrypt$salt$hash`)
- *  2. Legacy plaintext passwords (using timing-safe comparison for zero breaking changes)
- *
- * @param {string} providedPassword
- * @param {string} storedHashOrPlain
- * @returns {boolean}
- */
-const verifyPassword = (providedPassword, storedHashOrPlain) => {
-  if (!providedPassword || typeof providedPassword !== 'string') return false;
-  if (!storedHashOrPlain || typeof storedHashOrPlain !== 'string') return false;
-
-  if (storedHashOrPlain.startsWith('scrypt$')) {
-    const parts = storedHashOrPlain.split('$');
-    if (parts.length !== 3) return false;
-    const salt = parts[1];
-    const originalHashHex = parts[2];
-    try {
-      const derivedKey = crypto.scryptSync(providedPassword, salt, 64);
-      return timingSafeEqualStr(derivedKey.toString('hex'), originalHashHex);
-    } catch {
-      return false;
-    }
-  }
-
-  // Backwards compatibility for existing unhashed passwords
-  return timingSafeEqualStr(providedPassword, storedHashOrPlain);
-};
-
-/**
  * Asynchronously hashes a password using scrypt with a unique random 16-byte salt,
  * avoiding event-loop blocking during scrypt key derivation.
  * Formatted as: scrypt$<saltHex>$<derivedKeyHex>
@@ -687,7 +656,6 @@ module.exports = {
   timingSafeEqualStr,
   hashPassword,
   hashPasswordAsync,
-  verifyPassword,
   verifyPasswordAsync,
   generateSessionToken,
   verifySignedSessionToken,

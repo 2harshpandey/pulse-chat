@@ -46,33 +46,7 @@ export const fastSlideUp = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
-export const lightboxControlReveal = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.86);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-`;
-
 /* - Premium Reaction Animations - */
-export const reactionBounceIn = keyframes`
-  0%   { transform: scale(0); opacity: 0; }
-  50%  { transform: scale(1.3); opacity: 1; }
-  70%  { transform: scale(0.9); }
-  85%  { transform: scale(1.06); }
-  100% { transform: scale(1); }
-`;
-
-export const reactionPillPop = keyframes`
-  0%   { transform: scale(0.3) translateY(8px); opacity: 0; }
-  60%  { transform: scale(1.08) translateY(-2px); opacity: 1; }
-  80%  { transform: scale(0.97) translateY(1px); }
-  100% { transform: scale(1) translateY(0); }
-`;
-
 export const staggerFadeIn = keyframes`
   from { opacity: 0; transform: translateY(6px) scale(0.8); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -81,19 +55,6 @@ export const staggerFadeIn = keyframes`
 export const mediaLoadPulse = keyframes`
   0%, 100% { transform: scale(1); opacity: 0.92; }
   50% { transform: scale(1.06); opacity: 1; }
-`;
-
-export const emojiPopTap = keyframes`
-  0%   { transform: scale(1); }
-  40%  { transform: scale(0.75); }
-  70%  { transform: scale(1.25); }
-  100% { transform: scale(1); }
-`;
-
-export const reactionPickerSlideIn = keyframes`
-  0%   { opacity: 0; transform: scale(0.8) translateY(10px); }
-  60%  { opacity: 1; transform: scale(1.03) translateY(-2px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
 `;
 
 export const countBump = keyframes`
@@ -208,22 +169,6 @@ export const floatAnim = keyframes`
   50% { transform: translateY(-10px); }
 `;
 
-export const reactionsModalFadeIn = keyframes`
-  from { opacity: 0; }
-  to   { opacity: 1; }
-`;
-
-export const reactionsContentSlideUp = keyframes`
-  0%   { opacity: 0; transform: translateY(30px) scale(0.95); }
-  60%  { opacity: 1; transform: translateY(-4px) scale(1.01); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-`;
-
-export const userRowFadeIn = keyframes`
-  from { opacity: 0; transform: translateX(-10px); }
-  to   { opacity: 1; transform: translateX(0); }
-`;
-
 export const bounce = keyframes`
   0%, 80%, 100% { transform: scale(0); }
   40% { transform: scale(1.0); }
@@ -232,11 +177,6 @@ export const bounce = keyframes`
 export const videoFadeIn = keyframes`
   from { opacity: 0; }
   to   { opacity: 1; }
-`;
-
-export const controlsSlideUp = keyframes`
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
 `;
 
 export const recordingBlink = keyframes`
