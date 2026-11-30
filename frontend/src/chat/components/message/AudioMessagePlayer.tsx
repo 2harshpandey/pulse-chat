@@ -1049,7 +1049,7 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = React.memo(
                   onClick={handleSpeedCycle}
                   title={
                     isNonTouchDevice()
-                      ? `Playback speed: ${playbackSpeed}x (Alt+[ / Alt+] to adjust)`
+                      ? `Playback speed: ${playbackSpeed}x (Alt+[ or Alt+] to adjust)`
                       : `Playback speed: ${playbackSpeed}x (Click to cycle 1x → 1.5x → 2x)`
                   }
                   aria-label={`Playback speed: ${playbackSpeed}x. Click to cycle speed.`}

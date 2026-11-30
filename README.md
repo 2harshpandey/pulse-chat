@@ -105,14 +105,14 @@
 
 ### Desktop Keyboard Shortcuts
 Available on non-touch desktop/laptop devices (also shown on button hover tooltips):
-- **Search**: `Ctrl+K` / `Cmd+K`
+- **Search**: `Ctrl+K` or `Cmd+K`
 - **Composer `+` Actions**: `Alt+E` (Emoji), `Alt+G` (GIF), `Alt+F` (Send File)
-- **Voice Notes**: `Alt+R` (Start / Pause / Resume recording), `Alt+P` (Play / pause / replay preview while paused), `Esc` (Cancel recording)
-- **Navigation & Toggles**: `Alt+B` (Jump / cycle pinned banner), `Alt+O` (Switch Online / Media tab), `Alt+M` (Toggle notification sound), `Alt+↓` / `End` (Go to bottom)
-- **Playback Speed (Active Audio / Video)**: `Alt+[` (Decrease), `Alt+]` (Increase)
-- **Active Video (In-Chat & Fullscreen)**: `P` (Play/Pause), `M` (Mute), `F` (Fullscreen), `L` (Loop), `←` / `→` (Seek ±10s)
-- **Full-Screen Media Viewer / Lightbox**: `Shift+←` / `Shift+→` (Switch album items on video; `←` / `→` on photos/GIFs), `+` / `-` (Zoom in/out on photos/GIFs), `C` (Copy photo/GIF), `R` (Reply), `D` (Download), `Del` (Delete for me), `Shift+Del` (Delete for everyone, when eligible)
-- **Room Actions**: `Alt+Shift+C` (Clear Chat), `Alt+Shift+L` (Logout), `Esc` (Exit select mode / close active overlay)
+- **Voice Notes**: `Alt+R` (Start, Pause, or Resume recording), `Alt+P` (Play, pause, or replay preview while paused), `Esc` (Cancel recording)
+- **Navigation & Toggles**: `Alt+B` (Jump or cycle pinned banner), `Alt+O` (Switch Online or Media tab), `Alt+M` (Toggle notification sound), `Alt+↓` or `End` (Go to bottom)
+- **Playback Speed (Active Audio or Video)**: `Alt+[` (Decrease), `Alt+]` (Increase)
+- **Active Video (In-Chat & Fullscreen)**: `P` (Play or Pause), `M` (Mute), `F` (Fullscreen), `L` (Loop), `I` (Picture in Picture in fullscreen or grouped media album modal), `←` or `→` (Seek ±10s)
+- **Full-Screen Media Viewer, Lightbox & Single Fullscreen Media**: `Shift+←` or `Shift+→` (Switch album items on video; `←` or `→` on photos or GIFs), `+` or `-` (Zoom in or out on photos or GIFs), `C` (Copy photo or GIF), `R` (Reply), `D` (Download), `Del` (Delete for me), `Shift+Del` (Delete for everyone, when eligible), `Esc` (Exit fullscreen or close viewer)
+- **Room Actions**: `Alt+Shift+C` (Clear Chat), `Alt+Shift+L` (Logout), `Esc` (Exit select mode or close active overlay)
 
 ---
 

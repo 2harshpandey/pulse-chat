@@ -10,6 +10,7 @@ import {
   getStoredRoomProfile,
   isEditableElement,
   isNonTouchDevice,
+  sanitizeMediaUrl,
   usePreserveVirtualKeyboard,
 } from './chat/utils';
 import { isTouchDevice } from './chat/constants';
@@ -18,6 +19,8 @@ import {
   stepActiveVideoSpeed,
   controlActiveVideo,
   hasActiveVideoForPlaybackKeys,
+  isActiveVideoFullscreen,
+  getActiveVideoMessage,
 } from './chat/VideoPlayer';
 import {
   DragDropOverlay,
@@ -157,6 +160,59 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             if (controlActiveVideo('loop')) e.preventDefault();
             return;
           }
+          if (lowerKey === 'i' && !isBlockingModalOpen && isActiveVideoFullscreen()) {
+            if (controlActiveVideo('pip')) e.preventDefault();
+            return;
+          }
+          if (!isBlockingModalOpen && isActiveVideoFullscreen()) {
+            const fsMsg = getActiveVideoMessage();
+            if (fsMsg && !fsMsg.isDeleted) {
+              if (lowerKey === 'r') {
+                e.preventDefault();
+                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+                c.setIsUserListVisible(false);
+                if (c.selection.isSelectModeActive) c.selection.handleCancelSelectMode();
+                c.msgs.handleSetReply(fsMsg);
+                return;
+              }
+              if (lowerKey === 'd' && fsMsg.url) {
+                e.preventDefault();
+                const safeUrl = sanitizeMediaUrl(
+                  (c.media.loadedMediaSrcById && c.media.loadedMediaSrcById[fsMsg.id]) || fsMsg.url
+                );
+                if (safeUrl) {
+                  c.media.handleRequestDownload(fsMsg.id, safeUrl, fsMsg.originalName || 'video.mp4');
+                }
+                return;
+              }
+              if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+                c.selection.deleteForMe(fsMsg.id);
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      // Shift+Delete for single video in native fullscreen (Delete for everyone when eligible)
+      if (
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTypingInField &&
+        e.key === 'Delete' &&
+        !isBlockingModalOpen &&
+        isActiveVideoFullscreen()
+      ) {
+        const fsMsg = getActiveVideoMessage();
+        if (fsMsg && !fsMsg.isDeleted && c.selection.computeCanDeleteForEveryone([fsMsg])) {
+          e.preventDefault();
+          void (document.exitFullscreen?.() || (document as any).webkitExitFullscreen?.())?.catch(() => {});
+          c.selection.deleteForEveryone(fsMsg.id);
+          return;
         }
       }
 

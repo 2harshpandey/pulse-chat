@@ -1633,9 +1633,11 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s (←)');
     expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s (→)');
     expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute (M)');
-    expect(screen.getByRole('button', { name: 'Playback speed' }).getAttribute('title')).toBe('Playback speed (Alt+[ / Alt+] to adjust)');
+    expect(screen.getByRole('button', { name: 'Picture in Picture' }).getAttribute('title')).toBe('Picture in Picture (I)');
+    expect(screen.getByRole('button', { name: 'Playback speed' }).getAttribute('title')).toBe('Playback speed (Alt+[ or Alt+] to adjust)');
     expect(screen.getByRole('button', { name: 'Fullscreen' }).getAttribute('title')).toBe('Fullscreen (F)');
     expect(controlActiveVideo('mute')).toBe(true);
+    expect(controlActiveVideo('pip')).toBe(true);
     unmount();
   });
 

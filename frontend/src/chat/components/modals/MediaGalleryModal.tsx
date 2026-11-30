@@ -353,6 +353,11 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           controlActiveVideo('loop');
           return;
         }
+        if (lowerKey === 'i') {
+          e.preventDefault();
+          controlActiveVideo('pip');
+          return;
+        }
       } else {
         // Photo / GIF zoom & copy shortcuts
         if (e.key === '+' || e.key === '=') {
@@ -697,7 +702,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           {onInitiateDelete && (
             <MediaGalleryActionBtn
               type="button"
-              title={isNonTouchDevice() ? 'Delete media (Del / Shift+Del)' : 'Delete media'}
+              title={isNonTouchDevice() ? 'Delete media (Del or Shift+Del)' : 'Delete media'}
               aria-label="Delete media"
               onClick={(e) => {
                 e.stopPropagation();

@@ -334,6 +334,7 @@ export const renderMessageContent = (
                 onLoadedData={onMediaLoad}
                 isSelectModeActive={isSelectModeActive}
                 timestamp={msg.timestamp}
+                message={msg}
               />
               {msg.isUploading && (
                 <MediaUploadProgressOverlay
