@@ -13,7 +13,11 @@ import {
 } from './chat/utils';
 import { isTouchDevice } from './chat/constants';
 import { audioCoordinator } from './chat/components/message';
-import { stepActiveVideoSpeed } from './chat/VideoPlayer';
+import {
+  stepActiveVideoSpeed,
+  controlActiveVideo,
+  hasActiveVideoForPlaybackKeys,
+} from './chat/VideoPlayer';
 import {
   DragDropOverlay,
   DragDropCard,
@@ -116,6 +120,33 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
           e.preventDefault();
           c.viewport.scrollToBottom('smooth', true);
           return;
+        }
+        // In-chat / native-fullscreen video playback shortcuts (MediaGalleryModal handles its own when open)
+        if (!c.media.mediaGallery && !c.media.lightboxUrl && hasActiveVideoForPlaybackKeys()) {
+          if (e.key === 'ArrowLeft') {
+            if (controlActiveVideo('seekBack')) e.preventDefault();
+            return;
+          }
+          if (e.key === 'ArrowRight') {
+            if (controlActiveVideo('seekForward')) e.preventDefault();
+            return;
+          }
+          if (lowerKey === 'p') {
+            if (controlActiveVideo('playPause')) e.preventDefault();
+            return;
+          }
+          if (lowerKey === 'm') {
+            if (controlActiveVideo('mute')) e.preventDefault();
+            return;
+          }
+          if (lowerKey === 'f') {
+            if (controlActiveVideo('fullscreen')) e.preventDefault();
+            return;
+          }
+          if (lowerKey === 'l') {
+            if (controlActiveVideo('loop')) e.preventDefault();
+            return;
+          }
         }
       }
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import type { Message, ReactionsPopupData } from '../../types';
 import { filterValidReactions } from '../../constants';
 import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId } from '../../utils';
-import { VideoPlayer } from '../../VideoPlayer';
+import { VideoPlayer, controlActiveVideo } from '../../VideoPlayer';
 import { MediaDownloadButton } from '../message';
 import { usePhotoZoom } from '../../hooks/usePhotoZoom';
 import { isVideoMedia } from '../../../shared/mediaTypes';
@@ -42,6 +42,9 @@ export interface MediaGalleryModalProps {
   onSetReply?: (message: Message) => void;
   onMediaLoadError?: (messageId: string, url?: string) => void;
   onInitiateDelete?: (message: Message) => void;
+  onDeleteForMe?: (messageId: string) => void;
+  onDeleteForEveryone?: (messageId: string) => void;
+  canDeleteForEveryone?: (message: Message) => boolean;
 }
 
 export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
@@ -61,6 +64,9 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
   onSetReply,
   onMediaLoadError,
   onInitiateDelete,
+  onDeleteForMe,
+  onDeleteForEveryone,
+  canDeleteForEveryone,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [touchOffset, setTouchOffset] = useState(0);
@@ -271,26 +277,149 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
     setCurrentIndex((prev) => Math.min(activeItems.length - 1, prev + 1));
   }, [activeItems.length]);
 
-  // Keyboard navigation: Left/Right arrows and Escape
+  // Keyboard navigation & full-screen media viewer shortcuts
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowLeft') {
+        return;
+      }
+
+      const nonTouch = isNonTouchDevice();
+
+      if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        goToPrev();
-      } else if (e.key === 'ArrowRight') {
+        if (e.shiftKey || !isVideo || !nonTouch) {
+          goToPrev();
+        } else {
+          controlActiveVideo('seekBack');
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
-        goToNext();
+        if (e.shiftKey || !isVideo || !nonTouch) {
+          goToNext();
+        } else {
+          controlActiveVideo('seekForward');
+        }
+        return;
+      }
+
+      if (!nonTouch || !currentItem) return;
+
+      const lowerKey = e.key.toLowerCase();
+
+      // Video playback shortcuts inside full-screen viewer
+      if (isVideo) {
+        if (lowerKey === 'p') {
+          e.preventDefault();
+          controlActiveVideo('playPause');
+          return;
+        }
+        if (lowerKey === 'm') {
+          e.preventDefault();
+          controlActiveVideo('mute');
+          return;
+        }
+        if (lowerKey === 'f') {
+          e.preventDefault();
+          controlActiveVideo('fullscreen');
+          return;
+        }
+        if (lowerKey === 'l') {
+          e.preventDefault();
+          controlActiveVideo('loop');
+          return;
+        }
+      } else {
+        // Photo / GIF zoom & copy shortcuts
+        if (e.key === '+' || e.key === '=') {
+          if (zoom.canZoomIn) {
+            e.preventDefault();
+            zoom.handleZoomIn({ stopPropagation: () => {}, preventDefault: () => {} } as React.MouseEvent<HTMLButtonElement>);
+          }
+          return;
+        }
+        if (e.key === '-') {
+          if (zoom.canZoomOut) {
+            e.preventDefault();
+            zoom.handleZoomOut({ stopPropagation: () => {}, preventDefault: () => {} } as React.MouseEvent<HTMLButtonElement>);
+          }
+          return;
+        }
+        if (lowerKey === 'c' && isPhotoOrGif(currentItem)) {
+          const copyUrl = sanitizeMediaUrl(
+            (loadedMediaSrcById && loadedMediaSrcById[currentItem.id]) || currentItem.url
+          );
+          if (copyUrl) {
+            e.preventDefault();
+            void copyImageToClipboard(copyUrl, undefined, { isGif: isGifMessage(currentItem) });
+          }
+          return;
+        }
+      }
+
+      // Full-screen viewer action shortcuts (Reply, Download, Delete; explicitly NOT reactions)
+      if (lowerKey === 'r' && onSetReply) {
+        e.preventDefault();
+        onSetReply(currentItem);
+        onClose();
+        return;
+      }
+      if (lowerKey === 'd') {
+        e.preventDefault();
+        const dlBtn = document.querySelector('[data-gallery-download-btn="true"]') as HTMLButtonElement | null;
+        dlBtn?.click();
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (e.shiftKey) {
+          if (e.key === 'Delete' && onDeleteForEveryone && canDeleteForEveryone?.(currentItem)) {
+            e.preventDefault();
+            onDeleteForEveryone(currentItem.id);
+            if (activeItems.length <= 1) onClose();
+          }
+          return;
+        }
+        if (onDeleteForMe) {
+          e.preventDefault();
+          onDeleteForMe(currentItem.id);
+          if (activeItems.length <= 1) onClose();
+        } else if (onInitiateDelete) {
+          e.preventDefault();
+          onInitiateDelete(currentItem);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, goToPrev, goToNext, onClose]);
+  }, [
+    isOpen,
+    isVideo,
+    currentItem,
+    loadedMediaSrcById,
+    activeItems.length,
+    goToPrev,
+    goToNext,
+    onClose,
+    onSetReply,
+    onDeleteForMe,
+    onDeleteForEveryone,
+    canDeleteForEveryone,
+    onInitiateDelete,
+    zoom,
+  ]);
 
   // Touch gesture handling for smooth swiping between multi-item gallery slides
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -476,7 +605,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           {onSetReply && (
             <MediaGalleryActionBtn
               type="button"
-              title="Reply to message"
+              title={isNonTouchDevice() ? 'Reply to message (R)' : 'Reply to message'}
               aria-label="Reply to message"
               onClick={(e) => {
                 e.stopPropagation();
@@ -523,7 +652,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
             return (
               <MediaGalleryActionBtn
                 type="button"
-                title={copyLabel}
+                title={isNonTouchDevice() ? `${copyLabel} (C)` : copyLabel}
                 aria-label={copyLabel}
                 data-testid="gallery-copy-image-btn"
                 onClick={async (e) => {
@@ -553,7 +682,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           {onInitiateDelete && (
             <MediaGalleryActionBtn
               type="button"
-              title="Delete media"
+              title={isNonTouchDevice() ? 'Delete media (Del / Shift+Del)' : 'Delete media'}
               aria-label="Delete media"
               onClick={(e) => {
                 e.stopPropagation();
@@ -599,7 +728,11 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
             $direction="left"
             type="button"
             aria-label="Previous item"
-            title="Previous (Left arrow)"
+            title={
+              isNonTouchDevice()
+                ? (isVideo ? 'Previous (Shift+←)' : 'Previous (←)')
+                : 'Previous (Left arrow)'
+            }
             onClick={(e) => {
               e.stopPropagation();
               goToPrev();
@@ -724,7 +857,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
               >
                 <LightboxZoomButton
                   type="button"
-                  title="Zoom out"
+                  title={isNonTouchDevice() ? 'Zoom out (-)' : 'Zoom out'}
                   aria-label="Zoom out"
                   disabled={!zoom.canZoomOut}
                   onClick={zoom.handleZoomOut}
@@ -741,7 +874,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
                 </LightboxZoomButton>
                 <LightboxZoomButton
                   type="button"
-                  title="Zoom in"
+                  title={isNonTouchDevice() ? 'Zoom in (+)' : 'Zoom in'}
                   aria-label="Zoom in"
                   disabled={!zoom.canZoomIn}
                   onClick={zoom.handleZoomIn}
@@ -768,7 +901,11 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
             $direction="right"
             type="button"
             aria-label="Next item"
-            title="Next (Right arrow)"
+            title={
+              isNonTouchDevice()
+                ? (isVideo ? 'Next (Shift+→)' : 'Next (→)')
+                : 'Next (Right arrow)'
+            }
             onClick={(e) => {
               e.stopPropagation();
               goToNext();

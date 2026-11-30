@@ -16,16 +16,41 @@ const formatTime = (s: number): string => {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 };
 
-let activeVideoSpeedController: { id: symbol; step: (delta: -1 | 1) => void } | null = null;
+type VideoAction = 'playPause' | 'mute' | 'fullscreen' | 'loop' | 'seekBack' | 'seekForward';
+
+interface ActiveVideoController {
+  id: symbol;
+  isPlaying: () => boolean;
+  isGalleryOrFullscreen: () => boolean;
+  stepSpeed: (delta: -1 | 1) => void;
+  perform: (action: VideoAction) => void;
+}
+
+let activeVideoController: ActiveVideoController | null = null;
 
 export const stepActiveVideoSpeed = (delta: -1 | 1): boolean => {
-  if (!activeVideoSpeedController) return false;
+  if (!activeVideoController) return false;
   try {
-    activeVideoSpeedController.step(delta);
+    activeVideoController.stepSpeed(delta);
     return true;
   } catch {
     return false;
   }
+};
+
+export const controlActiveVideo = (action: VideoAction): boolean => {
+  if (!activeVideoController) return false;
+  try {
+    activeVideoController.perform(action);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const hasActiveVideoForPlaybackKeys = (): boolean => {
+  if (!activeVideoController) return false;
+  return activeVideoController.isPlaying() || activeVideoController.isGalleryOrFullscreen();
 };
 
 export interface VideoPlayerProps {
@@ -357,10 +382,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     };
     const onPlay = () => {
       if (isScrubbingRef.current) return;
-      activeVideoSpeedController = {
-        id: playerSpeedTokenRef.current,
-        step: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
-      };
+      registerActiveVideoController();
       clearBufferingDelay();
       setIsPlaying(true);
       setIsBuffering(false);
@@ -374,8 +396,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     };
     const onPause = () => {
       if (isScrubbingRef.current) return;
-      if (activeVideoSpeedController?.id === playerSpeedTokenRef.current) {
-        activeVideoSpeedController = null;
+      if (!isGalleryMode && activeVideoController?.id === playerSpeedTokenRef.current) {
+        activeVideoController = null;
       }
       clearBufferingDelay();
       setIsPlaying(false);
@@ -394,8 +416,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
         setIsPlaying(true);
         return;
       }
-      if (activeVideoSpeedController?.id === playerSpeedTokenRef.current) {
-        activeVideoSpeedController = null;
+      if (!isGalleryMode && activeVideoController?.id === playerSpeedTokenRef.current) {
+        activeVideoController = null;
       }
       setIsPlaying(false);
       setShowControls(true);
@@ -706,15 +728,58 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   const playerSpeedTokenRef = useRef<symbol>(Symbol('VideoPlayerSpeed'));
   const stepVideoSpeedRef = useRef(stepVideoSpeed);
   stepVideoSpeedRef.current = stepVideoSpeed;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const isFullscreenRef = useRef(isFullscreen);
+  isFullscreenRef.current = isFullscreen;
+  const isGalleryModeRef = useRef(Boolean(isGalleryMode));
+  isGalleryModeRef.current = Boolean(isGalleryMode);
 
-  useEffect(() => {
-    const token = playerSpeedTokenRef.current;
-    return () => {
-      if (activeVideoSpeedController?.id === token) {
-        activeVideoSpeedController = null;
-      }
+  const performVideoActionRef = useRef<(action: VideoAction) => void>(() => {});
+  performVideoActionRef.current = (action: VideoAction) => {
+    switch (action) {
+      case 'playPause':
+        togglePlay();
+        break;
+      case 'mute':
+        toggleMute();
+        break;
+      case 'fullscreen':
+        toggleFullscreen();
+        break;
+      case 'loop':
+        toggleLoop();
+        break;
+      case 'seekBack':
+        skip(-10);
+        break;
+      case 'seekForward':
+        skip(10);
+        break;
+    }
+  };
+
+  const registerActiveVideoController = useCallback(() => {
+    activeVideoController = {
+      id: playerSpeedTokenRef.current,
+      isPlaying: () => isPlayingRef.current,
+      isGalleryOrFullscreen: () => isGalleryModeRef.current || isFullscreenRef.current || Boolean(document.fullscreenElement),
+      stepSpeed: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
+      perform: (action: VideoAction) => performVideoActionRef.current(action),
     };
   }, []);
+
+  useEffect(() => {
+    if (isGalleryMode) {
+      registerActiveVideoController();
+    }
+    const token = playerSpeedTokenRef.current;
+    return () => {
+      if (activeVideoController?.id === token) {
+        activeVideoController = null;
+      }
+    };
+  }, [isGalleryMode, registerActiveVideoController]);
 
   const cycleSpeed = () => {
     const nextIdx = (speedIdx + 1) % SPEEDS.length;
@@ -1237,7 +1302,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
           {/* Bottom row */}
           <CVPBottomRow>
             {/* Play/Pause */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'} aria-label={isPlaying ? 'Pause' : 'Play'}>
+            <CVPIconBtn
+              onPointerDown={preserveKeyboardFocus}
+              onMouseDown={preserveKeyboardFocus}
+              onClick={togglePlay}
+              title={isNonTouchDevice() ? (isPlaying ? 'Pause (P)' : 'Play (P)') : (isPlaying ? 'Pause' : 'Play')}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+            >
               {isPlaying
                 ? <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
                 : <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
@@ -1245,7 +1316,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             </CVPIconBtn>
 
             {/* Skip back 10s - counter-clockwise arrow + crisp vector 10 */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(-10)} title="Back 10s" aria-label="Back 10 seconds">
+            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(-10)} title={isNonTouchDevice() ? 'Back 10s (←)' : 'Back 10s'} aria-label="Back 10 seconds">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                 <polyline points="3 3.5 3 8 7.5 8" />
@@ -1255,7 +1326,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             </CVPIconBtn>
 
             {/* Skip forward 10s - clockwise arrow + crisp vector 10 */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(10)} title="Forward 10s" aria-label="Forward 10 seconds">
+            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={() => skip(10)} title={isNonTouchDevice() ? 'Forward 10s (→)' : 'Forward 10s'} aria-label="Forward 10 seconds">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
                 <polyline points="21 3.5 21 8 16.5 8" />
@@ -1272,7 +1343,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
               onMouseEnter={() => { if (isNonTouchDevice()) openVolumeMenu(); }}
               onMouseLeave={() => { if (isNonTouchDevice()) handleVolumeWrapperMouseLeave(); }}
             >
-              <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={toggleMute} title={isMuted ? 'Unmute' : 'Mute'} aria-label={isMuted ? 'Unmute' : 'Mute'}>
+              <CVPIconBtn
+                onPointerDown={preserveKeyboardFocus}
+                onMouseDown={preserveKeyboardFocus}
+                onClick={toggleMute}
+                title={
+                  isNonTouchDevice()
+                    ? (isMuted ? 'Unmute (M)' : 'Mute (M)')
+                    : (isMuted ? 'Unmute' : 'Mute')
+                }
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
+              >
                 {isMuted || volume === 0
                   ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></svg>
                   : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
@@ -1310,7 +1391,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
                 onPointerDown={preserveKeyboardFocus}
                 onMouseDown={preserveKeyboardFocus}
                 onClick={toggleLoop}
-                title={isLooping ? 'Loop on' : 'Loop off'}
+                title={
+                  isNonTouchDevice()
+                    ? (isLooping ? 'Loop on (L)' : 'Loop off (L)')
+                    : (isLooping ? 'Loop on' : 'Loop off')
+                }
                 aria-label={isLooping ? 'Disable loop' : 'Enable loop'}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1345,7 +1430,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             </CVPSpeedBtn>
 
             {/* Fullscreen */}
-            <CVPIconBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={toggleFullscreen} title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
+            <CVPIconBtn
+              onPointerDown={preserveKeyboardFocus}
+              onMouseDown={preserveKeyboardFocus}
+              onClick={toggleFullscreen}
+              title={
+                isNonTouchDevice()
+                  ? (isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)')
+                  : (isFullscreen ? 'Exit fullscreen' : 'Fullscreen')
+              }
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            >
               {isFullscreen
                 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
                 : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg>

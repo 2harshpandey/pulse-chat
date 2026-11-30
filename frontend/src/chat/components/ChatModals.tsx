@@ -178,6 +178,9 @@ export const ChatModals: React.FC<ChatModalsProps> = ({
         onSetReply={onSetReply}
         onMediaLoadError={media.handleMediaError}
         onInitiateDelete={selection.handleInitiateDeleteForMessage}
+        onDeleteForMe={selection.deleteForMe}
+        onDeleteForEveryone={selection.deleteForEveryone}
+        canDeleteForEveryone={(msg) => selection.computeCanDeleteForEveryone([msg])}
       />
 
       <GifPickerModal

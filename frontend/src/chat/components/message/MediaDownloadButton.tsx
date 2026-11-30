@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { transferManager, TransferInfo } from '../../TransferManager';
 import { MediaDownloadOverlayBtn, MediaGalleryActionBtn, DownloadProgressRing } from '../../ChatStyledComponents';
-import { downloadFile, preserveKeyboardFocus } from '../../utils';
+import { downloadFile, preserveKeyboardFocus, isNonTouchDevice } from '../../utils';
 import { DownloadSvg, CancelSvg } from './MediaOverlayPrimitives';
 
 export interface MediaDownloadButtonProps {
@@ -75,7 +75,12 @@ export const MediaDownloadButton: React.FC<MediaDownloadButtonProps> = ({
       type="button"
       style={style}
       className={className}
-      title={isDownloading ? 'Tap to cancel download' : 'Download'}
+      data-gallery-download-btn={isGalleryHeader ? 'true' : undefined}
+      title={
+        isDownloading
+          ? 'Tap to cancel download'
+          : (isGalleryHeader && isNonTouchDevice() ? 'Download (D)' : 'Download')
+      }
       aria-label={isDownloading ? 'Cancel download' : 'Download media'}
       onPointerDown={(e) => {
         if ('button' in e && e.button !== 0) return;

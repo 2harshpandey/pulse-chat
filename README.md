@@ -110,6 +110,8 @@ Available on non-touch desktop/laptop devices (also shown on button hover toolti
 - **Voice Notes**: `Alt+R` (Start / Pause / Resume recording), `Alt+P` (Preview playback while paused), `Esc` (Cancel recording)
 - **Navigation & Toggles**: `Alt+B` (Jump / cycle pinned banner), `Alt+O` (Switch Online / Media tab), `Alt+M` (Toggle notification sound), `Alt+↓` / `End` (Go to bottom)
 - **Playback Speed (Active Audio / Video)**: `[` or `Alt+[` (Decrease), `]` or `Alt+]` (Increase)
+- **Active Video (In-Chat & Fullscreen)**: `P` (Play/Pause), `M` (Mute), `F` (Fullscreen), `L` (Loop), `←` / `→` (Seek ±10s)
+- **Full-Screen Media Viewer / Lightbox**: `Shift+←` / `Shift+→` (Switch album items on video; `←` / `→` on photos/GIFs), `+` / `-` (Zoom in/out on photos/GIFs), `C` (Copy photo/GIF), `R` (Reply), `D` (Download), `Del` (Delete for me), `Shift+Del` (Delete for everyone, when eligible)
 - **Room Actions**: `Alt+Shift+C` (Clear Chat), `Alt+Shift+L` (Logout), `Esc` (Exit select mode / close active overlay)
 
 ---

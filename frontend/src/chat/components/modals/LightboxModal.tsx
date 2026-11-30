@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { PHOTO_LIGHTBOX_MIN_SCALE } from '../../constants';
-import { sanitizeMediaUrl } from '../../utils';
+import { sanitizeMediaUrl, isNonTouchDevice, copyImageToClipboard } from '../../utils';
 import {
   Lightbox,
   LightboxCloseButton,
@@ -55,6 +55,41 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   frameRef,
   imageRef,
 }) => {
+  const safeUrl = sanitizeMediaUrl(url);
+
+  useEffect(() => {
+    if (!url || !isNonTouchDevice()) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if ((e.key === '+' || e.key === '=') && canZoomIn) {
+        e.preventDefault();
+        onZoomIn({ stopPropagation: () => {}, preventDefault: () => {} } as React.MouseEvent<HTMLButtonElement>);
+        return;
+      }
+      if (e.key === '-' && canZoomOut) {
+        e.preventDefault();
+        onZoomOut({ stopPropagation: () => {}, preventDefault: () => {} } as React.MouseEvent<HTMLButtonElement>);
+        return;
+      }
+      if (e.key.toLowerCase() === 'c' && safeUrl) {
+        e.preventDefault();
+        const isGif = /\.gif(?:$|[?#])/i.test(safeUrl);
+        void copyImageToClipboard(safeUrl, undefined, { isGif });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [url, safeUrl, canZoomIn, canZoomOut, onClose, onZoomIn, onZoomOut]);
+
   if (!url) return null;
 
   const isZoomed = transform.scale > PHOTO_LIGHTBOX_MIN_SCALE + 0.001;
@@ -64,7 +99,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       <LightboxCloseButton
         type="button"
         aria-label="Close photo viewer"
-        title="Close"
+        title={isNonTouchDevice() ? 'Close (Esc)' : 'Close'}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
@@ -113,7 +148,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         >
           <LightboxZoomButton
             type="button"
-            title="Zoom out"
+            title={isNonTouchDevice() ? 'Zoom out (-)' : 'Zoom out'}
             aria-label="Zoom out"
             disabled={!canZoomOut}
             onClick={onZoomOut}
@@ -130,7 +165,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           </LightboxZoomButton>
           <LightboxZoomButton
             type="button"
-            title="Zoom in"
+            title={isNonTouchDevice() ? 'Zoom in (+)' : 'Zoom in'}
             aria-label="Zoom in"
             disabled={!canZoomIn}
             onClick={onZoomIn}

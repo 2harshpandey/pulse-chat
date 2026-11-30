@@ -286,6 +286,7 @@ export function useChatSelection({
     handleInitiateDeleteForMessage,
     handleBulkDeleteForMe,
     handleBulkDeleteForEveryone,
+    computeCanDeleteForEveryone,
     handleOpenReport,
     handleCloseReportModal,
     handleSubmitReport,

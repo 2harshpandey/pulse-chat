@@ -1475,4 +1475,94 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
       globalThis.IntersectionObserver = origIO;
     }
   });
+
+  it('MediaGalleryModal seeks ±10s on ArrowLeft/ArrowRight for videos, switches album on Shift+Arrow, and supports action shortcuts without reaction shortcut', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const onClose = vi.fn();
+    const onSetReply = vi.fn();
+    const onDeleteForMe = vi.fn();
+    const onDeleteForEveryone = vi.fn();
+
+    const vid1: Message = {
+      id: 'vid-1',
+      userId: 'u1',
+      username: 'Alice',
+      timestamp: new Date().toISOString(),
+      type: 'video',
+      url: 'https://res.cloudinary.com/demo/video/upload/v1.mp4',
+    };
+    const vid2: Message = {
+      id: 'vid-2',
+      userId: 'u2',
+      username: 'Bob',
+      timestamp: new Date().toISOString(),
+      type: 'video',
+      url: 'https://res.cloudinary.com/demo/video/upload/v2.mp4',
+    };
+
+    const { container } = render(
+      <MediaGalleryModal
+        isOpen={true}
+        items={[vid1, vid2]}
+        initialIndex={0}
+        autoPlayVideo={false}
+        onClose={onClose}
+        onSetReply={onSetReply}
+        onDeleteForMe={onDeleteForMe}
+        onDeleteForEveryone={onDeleteForEveryone}
+        canDeleteForEveryone={(m) => m.id === 'vid-1'}
+        currentUserId="u1"
+      />
+    );
+
+    const videoEl = container.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(videoEl, 'duration', { value: 60, configurable: true });
+    videoEl.currentTime = 20;
+
+    // ArrowRight seeks +10s instead of switching to vid-2
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(videoEl.currentTime).toBe(30);
+    expect(screen.getByText('1 / 2')).toBeDefined();
+
+    // ArrowLeft seeks -10s
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(videoEl.currentTime).toBe(20);
+
+    // M toggles mute and updates UI button
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(videoEl.muted).toBe(true);
+
+    // Shift+ArrowRight switches to vid-2
+    fireEvent.keyDown(window, { key: 'ArrowRight', shiftKey: true });
+    expect(screen.getByText('2 / 2')).toBeDefined();
+
+    // Shift+Delete on vid-2 (ineligible) does nothing
+    fireEvent.keyDown(window, { key: 'Delete', shiftKey: true });
+    expect(onDeleteForEveryone).not.toHaveBeenCalled();
+
+    // Shift+ArrowLeft switches back to vid-1 (eligible), then Shift+Delete works
+    fireEvent.keyDown(window, { key: 'ArrowLeft', shiftKey: true });
+    expect(screen.getByText('1 / 2')).toBeDefined();
+    fireEvent.keyDown(window, { key: 'Delete', shiftKey: true });
+    expect(onDeleteForEveryone).toHaveBeenCalledWith('vid-1');
+
+    // Delete (without Shift) calls Delete for me
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(onDeleteForMe).toHaveBeenCalledWith('vid-1');
+
+    // R replies and closes viewer
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(onSetReply).toHaveBeenCalledWith(expect.objectContaining({ id: 'vid-1' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
