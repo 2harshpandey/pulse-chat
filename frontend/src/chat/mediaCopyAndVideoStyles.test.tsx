@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { isNonTouchDevice, isPhotoOrGif, isGifMessage, hasMediaAttachment, copyImageToClipboard } from './utils';
@@ -12,6 +13,7 @@ import { VideoPlayer, stepActiveVideoSpeed, hasActiveVideoForPlaybackKeys, contr
 import { audioCoordinator } from './components/message/AudioMessagePlayer';
 import { UserSidebar } from './components/UserSidebar';
 import { VoiceNotePreviewBar } from './components/VoiceNotePreviewBar';
+import { FilePreviewModal } from './components/modals/FilePreviewModal';
 import { MessageItem } from './MessageItem';
 import type { Message } from './types';
 
@@ -1637,7 +1639,7 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
     expect(getControlBarPlayBtn()?.getAttribute('title')).toBe('Play (Space or P)');
     expect(screen.getByRole('button', { name: 'Back 10 seconds' }).getAttribute('title')).toBe('Back 10s (←)');
     expect(screen.getByRole('button', { name: 'Forward 10 seconds' }).getAttribute('title')).toBe('Forward 10s (→)');
-    expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute (M)');
+    expect(screen.getByRole('button', { name: 'Mute' }).getAttribute('title')).toBe('Mute (M) · ↑/↓ Volume');
     expect(screen.getByRole('button', { name: 'Picture in Picture' }).getAttribute('title')).toBe('Picture in Picture (I)');
     expect(screen.getByRole('button', { name: 'Playback speed' }).getAttribute('title')).toBe('Playback speed (Alt+[ or Alt+] to adjust)');
     expect(screen.getByRole('button', { name: 'Fullscreen' }).getAttribute('title')).toBe('Fullscreen (F)');
@@ -1781,6 +1783,163 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
 
     expect(seekActiveVideoToPercent(30)).toBe(true);
     expect(videoEl.currentTime).toBe(30);
+
+    unmount();
+  });
+
+  it('renders dedicated AudioPreviewPlayer for voice .webm and audio files in FilePreviewModal with working duration, scrubbing, controls, and shortcuts', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const voiceWebm = new File(['audio-data'], 'voice-message-1795953190487.webm', { type: 'video/webm' });
+    const { container, unmount } = render(
+      <StrictMode>
+        <FilePreviewModal
+          isOpen={true}
+          stagedFiles={[voiceWebm]}
+          previewActiveIndex={0}
+          onSelectActiveIndex={vi.fn()}
+          onRemoveFile={vi.fn()}
+          onAddMoreFiles={vi.fn()}
+          caption=""
+          onCaptionChange={vi.fn()}
+          onClose={vi.fn()}
+          onSend={vi.fn()}
+        />
+      </StrictMode>
+    );
+
+    // Must render AudioPreviewPlayer, NOT VideoPlayer, and keep src intact in StrictMode
+    expect(screen.getByTestId('audio-preview-player')).toBeTruthy();
+    expect(container.querySelector('[data-cvp]')).toBeNull();
+    expect(screen.queryByText('No preview available')).toBeNull();
+
+    const audioEl = container.querySelector('audio') as HTMLAudioElement;
+    expect(audioEl).toBeTruthy();
+    expect(audioEl.getAttribute('src')).toBeTruthy();
+
+    // Simulate Chromium Infinity duration -> seeked resolution to 64s
+    let currentDuration = Infinity;
+    Object.defineProperty(audioEl, 'duration', {
+      get: () => currentDuration,
+      configurable: true,
+    });
+    fireEvent.loadedMetadata(audioEl);
+    currentDuration = 64;
+    fireEvent.seeked(audioEl);
+    expect(screen.getByTestId('audio-preview-duration').textContent).toBe('1:04');
+
+    // Timeline scrubbing via keyboard digits (5 => 50% of 64s = 32s)
+    const key5 = new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true });
+    window.dispatchEvent(key5);
+    expect(key5.defaultPrevented).toBe(true);
+    expect(audioEl.currentTime).toBe(32);
+
+    // ArrowRight seeks +10s (32 -> 42)
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(audioEl.currentTime).toBe(42);
+
+    // Speed, Mute, and Loop controls
+    const speedBtn = screen.getByRole('button', { name: 'Playback speed' });
+    fireEvent.click(speedBtn);
+    expect(speedBtn.textContent).not.toBe('1x');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(audioEl.muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Unmute' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable loop' }));
+    expect(audioEl.loop).toBe(true);
+    expect(screen.getByRole('button', { name: 'Disable loop' })).toBeTruthy();
+
+    // Typing inside caption input must NOT trigger audio shortcuts
+    const captionInput = screen.getByPlaceholderText('Add a caption...');
+    captionInput.focus();
+    const key0InCaption = new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true });
+    window.dispatchEvent(key0InCaption);
+    expect(key0InCaption.defaultPrevented).toBe(false);
+    expect(audioEl.currentTime).toBe(42);
+
+    unmount();
+  });
+
+  it('steps video volume with ArrowUp/ArrowDown in MediaGalleryModal and does not stick volume panel open via focus-within', async () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('(pointer: fine)') || query.includes('(hover: hover)'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const videoMsg = {
+      id: 'vid-vol-1',
+      userId: 'user-alice',
+      username: 'Alice',
+      sender: 'Alice',
+      text: '',
+      timestamp: new Date().toISOString(),
+      type: 'video' as const,
+      url: 'https://res.cloudinary.com/demo/video/upload/v1/pulse-chat/clip.mp4',
+      originalName: 'clip.mp4',
+    };
+
+    const { container, unmount } = render(
+      <MediaGalleryModal
+        isOpen
+        items={[videoMsg]}
+        initialIndex={0}
+        onClose={vi.fn()}
+      />
+    );
+
+    const videoEl = container.querySelector('video') as HTMLVideoElement;
+    expect(videoEl).toBeTruthy();
+    videoEl.volume = 0.5;
+    videoEl.muted = false;
+
+    // ArrowDown decreases volume by 0.1
+    const downEvent = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    window.dispatchEvent(downEvent);
+    expect(downEvent.defaultPrevented).toBe(true);
+    expect(videoEl.volume).toBeCloseTo(0.4, 2);
+    expect(videoEl.muted).toBe(false);
+
+    // ArrowUp increases volume by 0.1
+    const upEvent = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+    window.dispatchEvent(upEvent);
+    expect(upEvent.defaultPrevented).toBe(true);
+    expect(videoEl.volume).toBeCloseTo(0.5, 2);
+
+    // Muting then pressing ArrowUp unmutes and steps up
+    videoEl.muted = true;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    expect(videoEl.muted).toBe(false);
+    expect(videoEl.volume).toBeCloseTo(0.6, 2);
+
+    // Stepping down to 0 mutes cleanly
+    videoEl.volume = 0.1;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(videoEl.volume).toBe(0);
+    expect(videoEl.muted).toBe(true);
+
+    // Verify CVPVolumeWrapper does not keep slider open on focus-within after mouse leaves
+    const sliderInput = container.querySelector('input.cvp-vol-range') as HTMLInputElement;
+    expect(sliderInput).toBeTruthy();
+    sliderInput.focus();
+    const volumeWrapper = sliderInput.closest('.cvp-volume-slider-panel')?.parentElement as HTMLElement;
+    expect(volumeWrapper.getAttribute('data-volume-open')).toBeNull();
 
     unmount();
   });

@@ -680,6 +680,377 @@ export const FilePreviewNoPreview = styled.div`
   span { font-size: 0.82rem; opacity: 0.4; text-transform: uppercase; }
 `;
 
+export const AudioPreviewCard = styled.div`
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  padding: 28px 28px 24px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  &::before {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0) 70%);
+    pointer-events: none;
+  }
+  @media (max-width: 540px) {
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+    gap: 16px;
+  }
+`;
+
+export const AudioPreviewHeader = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+`;
+
+export const AudioPreviewArtwork = styled.div<{ $isPlaying?: boolean }>`
+  width: 60px;
+  height: 60px;
+  min-width: 60px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow: ${(p) => (p.$isPlaying ? '0 0 0 6px rgba(59, 130, 246, 0.22), 0 10px 26px rgba(37, 99, 235, 0.45)' : '0 8px 22px rgba(37, 99, 235, 0.35)')};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+  transform: ${(p) => (p.$isPlaying ? 'scale(1.03)' : 'scale(1)')};
+  svg {
+    width: 28px;
+    height: 28px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none;
+  }
+  @media (max-width: 480px) {
+    width: 50px;
+    height: 50px;
+    min-width: 50px;
+    border-radius: 14px;
+    svg { width: 24px; height: 24px; }
+  }
+`;
+
+export const AudioPreviewMeta = styled.div`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+`;
+
+export const AudioPreviewTitle = styled.div`
+  font-size: 1rem;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  @media (max-width: 480px) {
+    font-size: 0.92rem;
+  }
+`;
+
+export const AudioPreviewSubRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+export const AudioPreviewBadge = styled.span`
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.32);
+`;
+
+export const AudioPreviewMetaText = styled.span`
+  font-size: 0.8rem;
+  color: rgba(226, 232, 240, 0.68);
+`;
+
+export const AudioPreviewTimelineSection = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+`;
+
+export const AudioPreviewWaveformTrack = styled.div`
+  position: relative;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 4px 2px;
+  border-radius: 10px;
+  outline: none;
+  &:focus-visible {
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.8);
+  }
+  @media (max-width: 420px) {
+    gap: 2px;
+    height: 40px;
+  }
+`;
+
+export const AudioPreviewWaveBar = styled.div<{ $active?: boolean }>`
+  flex: 1;
+  min-width: 2px;
+  border-radius: 999px;
+  background: ${(p) => (p.$active ? '#3b82f6' : 'rgba(255, 255, 255, 0.2)')};
+  transition: background-color 0.12s ease;
+`;
+
+export const AudioPreviewProgressTrack = styled.div`
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  &:focus-visible {
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.8);
+  }
+`;
+
+export const AudioPreviewProgressFill = styled.div`
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%);
+  pointer-events: none;
+`;
+
+export const AudioPreviewProgressThumb = styled.div`
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #3b82f6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform 0.12s ease;
+`;
+
+export const AudioPreviewTimeRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.78);
+  font-variant-numeric: tabular-nums;
+`;
+
+export const AudioPreviewControlsRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+  @media (max-width: 480px) {
+    justify-content: center;
+    gap: 8px;
+  }
+`;
+
+export const AudioPreviewTransportGroup = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  @media (max-width: 420px) {
+    gap: 6px;
+  }
+`;
+
+export const AudioPreviewPlayBtn = styled.button`
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  &:hover:not(:disabled) {
+    transform: scale(1.06);
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.6);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+  @media (max-width: 420px) {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+  }
+`;
+
+export const AudioPreviewIconBtn = styled.button<{ $active?: boolean }>`
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 50%;
+  border: 1px solid ${(p) => (p.$active ? 'rgba(59, 130, 246, 0.45)' : 'transparent')};
+  background: ${(p) => (p.$active ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.06)')};
+  color: ${(p) => (p.$active ? '#93c5fd' : 'rgba(248, 250, 252, 0.85)')};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.18s ease, transform 0.18s ease, color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    transform: scale(1.06);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+`;
+
+export const AudioPreviewSpeedBtn = styled.button`
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.16);
+    transform: scale(1.04);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+`;
+
+export const AudioPreviewVolumeGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+export const AudioPreviewVolumeSlider = styled.input`
+  width: 78px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #3b82f6;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  &::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #3b82f6;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  @media (max-width: 480px) {
+    width: 66px;
+  }
+`;
+
+export const AudioPreviewErrorText = styled.div`
+  font-size: 0.82rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 10px;
+  padding: 8px 12px;
+  text-align: center;
+`;
+
 export const ConfirmationButton = styled.button`
   padding: 0.5rem 1rem;
   border: none;

@@ -29,6 +29,7 @@ import {
 } from '../../Chat.styles';
 
 const WAVE_BAR_COUNT = 44;
+const MAX_WAVEFORM_DECODE_BYTES = 25 * 1024 * 1024;
 
 const DEFAULT_WAVE_BARS: number[] = Array.from({ length: WAVE_BAR_COUNT }, (_, i) => {
   const wave = Math.sin((i / WAVE_BAR_COUNT) * Math.PI * 3.2) * 0.35 + Math.cos(i * 0.9) * 0.2;
@@ -93,7 +94,7 @@ export const AudioPreviewPlayer: React.FC<AudioPreviewPlayerProps> = ({ file, ex
       typeof window !== 'undefined'
         ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
         : undefined;
-    if (!AudioCtx || typeof file.arrayBuffer !== 'function') return;
+    if (!AudioCtx || typeof file.arrayBuffer !== 'function' || file.size > MAX_WAVEFORM_DECODE_BYTES) return;
 
     let ctx: AudioContext | null = null;
     (async () => {

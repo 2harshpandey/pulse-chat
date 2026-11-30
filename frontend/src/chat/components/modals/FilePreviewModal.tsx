@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { VideoPlayer } from '../../VideoPlayer';
 import { sanitizeMediaUrl, getBlobUrl } from '../../utils';
+import { classifyUploadFile } from '../../../shared/mediaTypes';
+import { AudioPreviewPlayer } from './AudioPreviewPlayer';
 import {
   FilePreviewModal as StyledFilePreviewModal,
   FilePreviewModalHeader,
@@ -63,8 +65,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   }, []);
 
   const activeFile = stagedFiles[previewActiveIndex] || stagedFiles[0];
-  const isImg = activeFile?.type.startsWith('image/');
-  const isVid = activeFile?.type.startsWith('video/');
+  const fileKind = activeFile ? classifyUploadFile(activeFile) : 'file';
+  const isImg = fileKind === 'image';
+  const isVid = fileKind === 'video';
+  const isAud = fileKind === 'audio';
   const ext = activeFile?.name.split('.').pop()?.toUpperCase() || '';
   const sizeKB = activeFile ? activeFile.size / 1024 : 0;
   const sizeLabel = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${Math.round(sizeKB)} KB`;
@@ -159,8 +163,18 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               justifyContent: 'center',
             }}
           >
-            <VideoPlayer src={sanitizeMediaUrl(getBlobUrl(activeFile))} />
+            <VideoPlayer
+              key={sanitizeMediaUrl(getBlobUrl(activeFile)) || activeFile.name}
+              src={sanitizeMediaUrl(getBlobUrl(activeFile))}
+            />
           </div>
+        ) : isAud && activeFile ? (
+          <AudioPreviewPlayer
+            key={sanitizeMediaUrl(getBlobUrl(activeFile)) || activeFile.name}
+            file={activeFile}
+            ext={ext}
+            sizeLabel={sizeLabel}
+          />
         ) : (
           <FilePreviewNoPreview>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -178,15 +192,20 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
       {stagedFiles.length > 1 && (
         <FilePreviewThumbStrip>
           {stagedFiles.map((f, idx) => {
-            const tIsImg = f.type.startsWith('image/');
-            const tIsVid = f.type.startsWith('video/');
+            const tKind = classifyUploadFile(f);
             return (
               <div key={idx} style={{ position: 'relative', flexShrink: 0 }}>
                 <FilePreviewThumb $active={idx === previewActiveIndex} onClick={() => onSelectActiveIndex(idx)}>
-                  {tIsImg ? (
+                  {tKind === 'image' ? (
                     <img src={sanitizeMediaUrl(getBlobUrl(f))} alt="" />
-                  ) : tIsVid ? (
+                  ) : tKind === 'video' ? (
                     <video src={sanitizeMediaUrl(getBlobUrl(f))} />
+                  ) : tKind === 'audio' ? (
+                    <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
                   ) : (
                     <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

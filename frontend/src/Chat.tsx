@@ -19,6 +19,7 @@ import {
   stepActiveVideoSpeed,
   controlActiveVideo,
   seekActiveVideoToPercent,
+  stepActiveVideoVolume,
   getVideoTimelinePercentFromKey,
   hasActiveVideoForPlaybackKeys,
   isActiveVideoFullscreen,
@@ -152,6 +153,13 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             e.preventDefault();
             e.stopPropagation();
             controlActiveVideo('seekForward');
+            return;
+          }
+          // Up/Down arrow: volume step (±10%) for active video in fullscreen (desktop only)
+          if (isActiveVideoFullscreen() && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            e.stopPropagation();
+            stepActiveVideoVolume(e.key === 'ArrowUp' ? 0.1 : -0.1);
             return;
           }
           if (lowerKey === 'p' || ((e.key === ' ' || e.code === 'Space') && isActiveVideoFullscreen())) {

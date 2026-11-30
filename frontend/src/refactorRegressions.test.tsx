@@ -29,6 +29,7 @@ describe('Audit Fixes & Consolidations Regression Suite', () => {
     expect(classifyUploadFile({ name: 'clip.mkv', type: '' })).toBe('video');
     expect(classifyUploadFile({ name: 'movie.m4v', type: '' })).toBe('video');
     expect(classifyUploadFile({ name: 'track.opus', type: '' })).toBe('audio');
+    expect(classifyUploadFile({ name: 'voice-message-1795953190487.webm', type: 'video/webm' })).toBe('audio');
     expect(classifyUploadFile({ name: 'notes.pdf', type: 'application/pdf' })).toBe('file');
 
     expect(isAudioMedia({ type: 'file', originalName: 'voice-message.webm', url: 'https://cdn.example/voice.webm' })).toBe(true);

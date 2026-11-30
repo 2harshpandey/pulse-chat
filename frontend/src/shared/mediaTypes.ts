@@ -64,7 +64,8 @@ export const isImageMedia = (item?: MediaLikeInput | null): boolean => {
 export const classifyUploadFile = (file: { name?: string; type?: string }): 'image' | 'video' | 'audio' | 'file' => {
   const name = file.name || '';
   const type = file.type || '';
-  const isAudio = type.startsWith('audio/') || UPLOAD_AUDIO_EXT_RE.test(name);
+  const isVoiceContainer = name.toLowerCase().includes('voice') && VOICE_CONTAINER_URL_RE.test(name);
+  const isAudio = type.startsWith('audio/') || UPLOAD_AUDIO_EXT_RE.test(name) || isVoiceContainer;
   if (isAudio) return 'audio';
   if (type.startsWith('image/') || IMAGE_EXT_RE.test(name)) return 'image';
   if (type.startsWith('video/') || VIDEO_EXT_RE.test(name)) return 'video';

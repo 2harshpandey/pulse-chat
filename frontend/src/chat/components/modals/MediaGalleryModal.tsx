@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import type { Message, ReactionsPopupData } from '../../types';
 import { filterValidReactions } from '../../constants';
 import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId, isEditableElement } from '../../utils';
-import { VideoPlayer, controlActiveVideo, seekActiveVideoToPercent, getVideoTimelinePercentFromKey } from '../../VideoPlayer';
+import { VideoPlayer, controlActiveVideo, seekActiveVideoToPercent, stepActiveVideoVolume, getVideoTimelinePercentFromKey } from '../../VideoPlayer';
 import { MediaDownloadButton } from '../message';
 import { usePhotoZoom } from '../../hooks/usePhotoZoom';
 import { isVideoMedia } from '../../../shared/mediaTypes';
@@ -306,6 +306,14 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
       }
 
       const nonTouch = isNonTouchDevice();
+
+      // Up/Down arrow: volume step (±10%) for active video in gallery viewer (desktop only)
+      if (nonTouch && isVideo && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        e.stopPropagation();
+        stepActiveVideoVolume(e.key === 'ArrowUp' ? 0.1 : -0.1);
+        return;
+      }
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();

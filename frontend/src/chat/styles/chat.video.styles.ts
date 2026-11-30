@@ -305,7 +305,6 @@ export const CVPVolumeWrapper = styled.div<{ $volumeOpen?: boolean }>`
   }
 
   &:hover .cvp-volume-slider-panel,
-  &:focus-within .cvp-volume-slider-panel,
   &[data-volume-open='true'] .cvp-volume-slider-panel {
     opacity: 1;
     pointer-events: all;

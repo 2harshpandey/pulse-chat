@@ -28,6 +28,7 @@ interface ActiveVideoController {
   stepSpeed: (delta: -1 | 1) => void;
   seekPercent: (percent: number) => void;
   perform: (action: VideoAction) => void;
+  stepVolume: (delta: number) => void;
 }
 
 let activeVideoController: ActiveVideoController | null = null;
@@ -61,6 +62,17 @@ export const seekActiveVideoToPercent = (percent: number): boolean => {
   if (!activeVideoController) return false;
   try {
     activeVideoController.seekPercent(percent);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Step the active video's volume by delta (e.g. +0.1 or -0.1), clamped to [0,1].
+export const stepActiveVideoVolume = (delta: number): boolean => {
+  if (!activeVideoController) return false;
+  try {
+    activeVideoController.stepVolume(delta);
     return true;
   } catch {
     return false;
@@ -761,6 +773,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
   const seekToPercentRef = useRef(seekToPercent);
   seekToPercentRef.current = seekToPercent;
 
+  // Step volume by delta (±0.1 etc.), clamped to [0,1]. Unmutes if muted and going up.
+  const stepVolume = useCallback((delta: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const next = Math.round(Math.min(1, Math.max(0, v.volume + delta)) * 100) / 100;
+    v.volume = next;
+    if (delta > 0 && v.muted && next > 0) v.muted = false;
+    if (next === 0) v.muted = true;
+    setVolume(next);
+    setIsMuted(v.muted);
+    resetControlsTimer();
+  }, [resetControlsTimer]);
+
+  const stepVolumeRef = useRef(stepVolume);
+  stepVolumeRef.current = stepVolume;
+
   const performVideoActionRef = useRef<(action: VideoAction) => void>(() => {});
   performVideoActionRef.current = (action: VideoAction) => {
     switch (action) {
@@ -802,6 +830,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       stepSpeed: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
       seekPercent: (percent: number) => seekToPercentRef.current(percent),
       perform: (action: VideoAction) => performVideoActionRef.current(action),
+      stepVolume: (delta: number) => stepVolumeRef.current(delta),
     };
   }, []);
 
@@ -1145,6 +1174,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
         volumeDragCleanupRef.current = null;
       }
       window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
       window.removeEventListener('mouseup', endDrag);
       if (!isVolumeHoveredRef.current) {
         scheduleVolumeClose();
@@ -1153,10 +1183,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     const cleanup = () => {
       isVolumeDraggingRef.current = false;
       window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
       window.removeEventListener('mouseup', endDrag);
     };
     volumeDragCleanupRef.current = cleanup;
     window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
     window.addEventListener('mouseup', endDrag);
   }, [resetControlsTimer, scheduleVolumeClose]);
 
@@ -1471,7 +1503,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
                 onClick={toggleMute}
                 title={
                   showShortcutTooltips
-                    ? (isMuted ? 'Unmute (M)' : 'Mute (M)')
+                    ? (isMuted ? 'Unmute (M) · ↑/↓ Volume' : 'Mute (M) · ↑/↓ Volume')
                     : (isMuted ? 'Unmute' : 'Mute')
                 }
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
