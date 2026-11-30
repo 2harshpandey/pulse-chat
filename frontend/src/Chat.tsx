@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useCallback } from 'react';
 import { LazyEmojiPicker } from './chat/components/LazyEmojiPicker';
 import { useParams, useLocation } from 'react-router-dom';
 import Auth from './Auth';
@@ -8,8 +8,12 @@ import {
   getSessionToken,
   getSignedTokenUserId,
   getStoredRoomProfile,
+  isNonTouchDevice,
   usePreserveVirtualKeyboard,
 } from './chat/utils';
+import { isTouchDevice } from './chat/constants';
+import { audioCoordinator } from './chat/components/message';
+import { stepActiveVideoSpeed } from './chat/VideoPlayer';
 import {
   DragDropOverlay,
   DragDropCard,
@@ -38,6 +42,174 @@ interface ChatProps {
 function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
   const c = useChatController({ isMe, isTempLink });
   usePreserveVirtualKeyboard();
+
+  const handleOpenSearch = useCallback(() => {
+    c.search.captureScrollBeforeSearch();
+    if (!c.search.isSearchActive) {
+      c.setIsUserListVisible(false);
+      c.search.setIsSearchActive(true);
+    } else {
+      c.search.setActiveSearchQuery(c.search.chatSearchQuery);
+    }
+    setTimeout(() => {
+      document.getElementById('chat-search-input')?.focus();
+    }, 30);
+  }, [c]);
+
+  const handleLogout = useCallback(() => {
+    c.composer.clearDraftOnLogout();
+    if (c.ws.current && c.ws.current.readyState === WebSocket.OPEN) {
+      c.ws.current.send(JSON.stringify({ type: 'user_logout', userId: c.userIdRef.current, roomId: c.roomId }));
+    }
+    if (c.overlayGuardPushed.current) {
+      clearOverlayGuardHistoryEntry();
+      c.overlayGuardPushed.current = false;
+    }
+    c.userContext?.logout(c.roomId);
+  }, [c]);
+
+  // Desktop / physical keyboard shortcuts
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isMobileOS = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
+    );
+    if (isMobileOS && isTouchDevice()) return;
+    if (!isNonTouchDevice()) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e as any).isComposing || e.keyCode === 229) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName;
+      const isTypingInField =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(activeEl?.isContentEditable);
+
+      const lowerKey = e.key.toLowerCase();
+
+      // Ctrl+K / Cmd+K -> Search messages (works from anywhere)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyK' || lowerKey === 'k')) {
+        e.preventDefault();
+        handleOpenSearch();
+        return;
+      }
+
+      // Single-key shortcuts when not typing in an input/textarea
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingInField) {
+        if (e.key === '/') {
+          e.preventDefault();
+          handleOpenSearch();
+          return;
+        }
+        if (e.key === '[' || e.code === 'BracketLeft') {
+          if (audioCoordinator.stepActiveSpeed(-1) || stepActiveVideoSpeed(-1)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.key === ']' || e.code === 'BracketRight') {
+          if (audioCoordinator.stepActiveSpeed(1) || stepActiveVideoSpeed(1)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.key === 'End' && !c.media.lightboxUrl && !c.media.showFilePreview && !c.media.mediaGallery) {
+          e.preventDefault();
+          c.viewport.scrollToBottom('smooth', true);
+          return;
+        }
+      }
+
+      // Alt+Shift shortcuts (destructive / session actions)
+      if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        if (e.code === 'KeyC' || lowerKey === 'c') {
+          e.preventDefault();
+          c.composer.handleClearChat();
+          return;
+        }
+        if (e.code === 'KeyL' || lowerKey === 'l') {
+          e.preventDefault();
+          handleLogout();
+          return;
+        }
+      }
+
+      // Alt shortcuts (safe across inputs and non-input focus)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.code === 'BracketLeft' || e.key === '[') {
+          if (audioCoordinator.stepActiveSpeed(-1) || stepActiveVideoSpeed(-1)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.code === 'BracketRight' || e.key === ']') {
+          if (audioCoordinator.stepActiveSpeed(1) || stepActiveVideoSpeed(1)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.code === 'KeyM' || lowerKey === 'm') {
+          e.preventDefault();
+          c.audio.toggleSound();
+          return;
+        }
+        if (e.code === 'KeyB' || lowerKey === 'b') {
+          if (c.msgs.pinnedMessages && c.msgs.pinnedMessages.length > 0) {
+            e.preventDefault();
+            void c.handleJumpToNextPinned();
+          }
+          return;
+        }
+        if (e.code === 'KeyO' || lowerKey === 'o') {
+          e.preventDefault();
+          if (!c.isUserListVisible) {
+            c.setIsUserListVisible(true);
+          }
+          window.dispatchEvent(new CustomEvent('pulse:toggle-sidebar-tab'));
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          c.viewport.scrollToBottom('smooth', true);
+          return;
+        }
+        if (e.code === 'KeyE' || lowerKey === 'e') {
+          if (c.selection.isSelectModeActive) return;
+          e.preventDefault();
+          c.composer.setIsPlusMenuOpen(false);
+          if (c.composer.emojiPickerPosition) {
+            c.composer.closeEmojiPicker(false);
+          } else {
+            const anchorEl = c.composer.plusButtonRef.current || c.composer.emojiButtonRef.current;
+            const rect = anchorEl?.getBoundingClientRect() || new DOMRect(20, window.innerHeight - 60, 40, 40);
+            c.composer.handleOpenEmojiPicker(rect);
+          }
+          return;
+        }
+        if (e.code === 'KeyG' || lowerKey === 'g') {
+          if (c.selection.isSelectModeActive) return;
+          e.preventDefault();
+          c.composer.setIsPlusMenuOpen(false);
+          if (c.media.showGifPicker) {
+            c.media.closeGifPicker();
+          } else {
+            c.media.gifPickerOpenedAtRef.current = Date.now();
+            c.media.openGifPicker();
+          }
+          return;
+        }
+        if (e.code === 'KeyF' || lowerKey === 'f') {
+          if (c.selection.isSelectModeActive) return;
+          e.preventDefault();
+          c.composer.setIsPlusMenuOpen(false);
+          c.media.notifyNativeFilePickerOpen();
+          c.media.fileInputRef.current?.click();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [c, handleLogout, handleOpenSearch]);
 
   return (
     <>
@@ -122,15 +294,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
               c.search.setActiveSearchQuery(c.search.chatSearchQuery);
             }
           }}
-          onOpenSearch={() => {
-            c.search.captureScrollBeforeSearch();
-            if (!c.search.isSearchActive) {
-              c.setIsUserListVisible(false);
-              c.search.setIsSearchActive(true);
-            } else {
-              c.search.setActiveSearchQuery(c.search.chatSearchQuery);
-            }
-          }}
+          onOpenSearch={handleOpenSearch}
           onCloseSearch={(e) => {
             e.stopPropagation();
             if (!c.search.isSearchActive) return;
@@ -173,17 +337,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             loadedMediaMessageSet={c.loadedMediaMessageSet}
             loadedMediaSrcById={c.media.loadedMediaSrcById}
             onShowToast={c.msgs.triggerAlbumDownloadToast}
-            onLogout={() => {
-              c.composer.clearDraftOnLogout();
-              if (c.ws.current && c.ws.current.readyState === WebSocket.OPEN) {
-                c.ws.current.send(JSON.stringify({ type: 'user_logout', userId: c.userIdRef.current, roomId: c.roomId }));
-              }
-              if (c.overlayGuardPushed.current) {
-                clearOverlayGuardHistoryEntry();
-                c.overlayGuardPushed.current = false;
-              }
-              c.userContext?.logout(c.roomId);
-            }}
+            onLogout={handleLogout}
           />
         </LayoutContainer>
       </AppContainer>

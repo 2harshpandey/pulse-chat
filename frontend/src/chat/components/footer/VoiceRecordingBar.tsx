@@ -1,7 +1,7 @@
 import React from 'react';
 import type { VoicePreviewSnapshot, useVoiceRecorder } from '../../hooks';
 import { formatAudioDuration } from '../message';
-import { preserveKeyboardFocus } from '../../utils';
+import { preserveKeyboardFocus, isNonTouchDevice } from '../../utils';
 import { VoiceNotePreviewBar } from '../VoiceNotePreviewBar';
 import {
   RecordingBarWrapper,
@@ -85,7 +85,7 @@ export const VoiceRecordingBar: React.FC<VoiceRecordingBarProps> = ({
               onMouseDown={preserveKeyboardFocus}
               disabled={isFinalizingRecording}
               onClick={onOpenVoicePreview}
-              title="Listen & peek before sending"
+              title={isNonTouchDevice() ? 'Listen & peek before sending (Alt+P)' : 'Listen & peek before sending'}
               aria-label="Preview recorded voice note"
             >
               <svg viewBox="0 0 24 24" fill="currentColor">
@@ -134,7 +134,11 @@ export const VoiceRecordingBar: React.FC<VoiceRecordingBarProps> = ({
           $isPaused={recorder.isPaused}
           disabled={isFinalizingRecording}
           onClick={recorder.isPaused ? recorder.resumeRecording : recorder.pauseRecording}
-          title={recorder.isPaused ? 'Resume recording' : 'Pause recording'}
+          title={
+            isNonTouchDevice()
+              ? (recorder.isPaused ? 'Resume recording (Alt+R)' : 'Pause recording (Alt+R)')
+              : (recorder.isPaused ? 'Resume recording' : 'Pause recording')
+          }
           aria-label={recorder.isPaused ? 'Resume recording' : 'Pause recording'}
         >
           {recorder.isPaused ? (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { preserveKeyboardFocus } from '../utils';
+import { preserveKeyboardFocus, isNonTouchDevice } from '../utils';
 import {
   PinnedBannerContainer,
   PinnedBannerIconWrapper,
@@ -42,6 +42,7 @@ export const PinnedMessageBanner: React.FC<PinnedMessageBannerProps> = ({
       onPointerDown={preserveKeyboardFocus}
       onMouseDown={preserveKeyboardFocus}
       onClick={onClick}
+      title={isNonTouchDevice() ? 'Jump to pinned message (Alt+B)' : undefined}
     >
       <PinnedBannerIconWrapper>
         {isJumpingToPinned ? (

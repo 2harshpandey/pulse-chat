@@ -3,7 +3,7 @@ import type { EmojiClickData } from 'emoji-picker-react';
 import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { Message, Gif } from '../types';
 import { MAX_MESSAGE_LENGTH } from '../constants';
-import { sanitizeMediaUrl, preserveKeyboardFocus, normalizeOverlayText } from '../utils';
+import { sanitizeMediaUrl, preserveKeyboardFocus, normalizeOverlayText, isNonTouchDevice } from '../utils';
 import { detectFirstUrl, renderTextWithLinks } from '../utils/urlLinkUtils';
 import { FilmIcon, FileIcon } from '../TypingIndicator';
 import {
@@ -379,6 +379,58 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
     return () => window.removeEventListener('keydown', handleRecordingKeyDown);
   }, [recorder.isRecording, handleSendVoice]);
 
+  const handleStartVoiceRecording = React.useCallback(async () => {
+    if (!isConnected || recorder.isRecording) return;
+    audioCoordinator.stop();
+    recordingStopNotifiedRef.current = false;
+    onVoiceRecordingStart?.();
+    await recorder.startRecording((err) => {
+      lastReportedVoiceErrorRef.current = err;
+      notifyRecordingStopped();
+      onErrorToast?.(err);
+    });
+  }, [isConnected, recorder, onVoiceRecordingStart, notifyRecordingStopped, onErrorToast]);
+
+  // Desktop keyboard shortcuts for voice note recording (Alt+R) and paused preview playback (Alt+P)
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleVoiceKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!isNonTouchDevice()) return;
+      const key = e.key.toLowerCase();
+      if (e.code === 'KeyR' || key === 'r') {
+        if (isSelectModeActive) return;
+        e.preventDefault();
+        if (!recorder.isRecording) {
+          void handleStartVoiceRecording();
+        } else if (previewSnapshot) {
+          void handleResumeFromPreview();
+        } else if (recorder.isPaused) {
+          void recorder.resumeRecording();
+        } else {
+          recorder.pauseRecording();
+        }
+        return;
+      }
+      if (e.code === 'KeyP' || key === 'p') {
+        // Play recorded audio ONLY when recording is paused (matches the play button behavior)
+        if (recorder.isRecording && recorder.isPaused && !previewSnapshot && !isFinalizingRecordingRef.current) {
+          e.preventDefault();
+          void handleOpenVoicePreview();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleVoiceKeyDown);
+    return () => window.removeEventListener('keydown', handleVoiceKeyDown);
+  }, [
+    isSelectModeActive,
+    recorder,
+    previewSnapshot,
+    handleStartVoiceRecording,
+    handleResumeFromPreview,
+    handleOpenVoicePreview,
+  ]);
+
   const hasSendableContent = Boolean(
     (activeInputMessage || '').trim() ||
     stagedFile ||
@@ -468,6 +520,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                     <PlusMenuItem
                       ref={emojiButtonRef}
                       onPointerDown={onEmojiPointerDown}
+                      title={isNonTouchDevice() ? 'Emoji (Alt+E)' : undefined}
                     >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="12" r="10"></circle>
@@ -480,6 +533,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
 
                     <PlusMenuItem
                       onPointerDown={onGifPointerDown}
+                      title={isNonTouchDevice() ? 'GIF (Alt+G)' : undefined}
                     >
                       <FilmIcon /> <span>GIF</span>
                     </PlusMenuItem>
@@ -487,6 +541,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                     <PlusMenuItem
                       onPointerDown={preserveKeyboardFocus}
                       onMouseDown={preserveKeyboardFocus}
+                      title={isNonTouchDevice() ? 'Send File (Alt+F)' : undefined}
                       onClick={() => {
                         onTogglePlusMenu();
                         onNotifyNativeFilePickerOpen();
@@ -592,19 +647,9 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                 type="button"
                 onPointerDown={preserveKeyboardFocus}
                 onMouseDown={preserveKeyboardFocus}
-                onClick={async () => {
-                  if (!isConnected) return;
-                  audioCoordinator.stop();
-                  recordingStopNotifiedRef.current = false;
-                  onVoiceRecordingStart?.();
-                  await recorder.startRecording((err) => {
-                    lastReportedVoiceErrorRef.current = err;
-                    notifyRecordingStopped();
-                    onErrorToast?.(err);
-                  });
-                }}
+                onClick={handleStartVoiceRecording}
                 disabled={!isConnected}
-                title="Record voice message"
+                title={isNonTouchDevice() ? 'Record voice message (Alt+R)' : 'Record voice message'}
                 aria-label="Record voice message"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

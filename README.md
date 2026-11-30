@@ -103,6 +103,15 @@
 - **Operational Controls**: User blocking with device fingerprinting, session force-logouts, login lockdown modes, room alias management, and temporary access link generation.
 - **Audit Logging**: Paginated administrative message history with persistent cursor states that stay stable across message pinning and unpinning actions.
 
+### Desktop Keyboard Shortcuts
+Available on non-touch desktop/laptop devices (also shown on button hover tooltips):
+- **Search**: `/` (outside inputs) or `Ctrl+K` / `Cmd+K`
+- **Composer `+` Actions**: `Alt+E` (Emoji), `Alt+G` (GIF), `Alt+F` (Send File)
+- **Voice Notes**: `Alt+R` (Start / Pause / Resume recording), `Alt+P` (Preview playback while paused), `Esc` (Cancel recording)
+- **Navigation & Toggles**: `Alt+B` (Jump / cycle pinned banner), `Alt+O` (Switch Online / Media tab), `Alt+M` (Toggle notification sound), `Alt+↓` / `End` (Go to bottom)
+- **Playback Speed (Active Audio / Video)**: `[` or `Alt+[` (Decrease), `]` or `Alt+]` (Increase)
+- **Room Actions**: `Alt+Shift+C` (Clear Chat), `Alt+Shift+L` (Logout), `Esc` (Exit select mode / close active overlay)
+
 ---
 
 ## System Architecture

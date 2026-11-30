@@ -16,6 +16,18 @@ const formatTime = (s: number): string => {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 };
 
+let activeVideoSpeedController: { id: symbol; step: (delta: -1 | 1) => void } | null = null;
+
+export const stepActiveVideoSpeed = (delta: -1 | 1): boolean => {
+  if (!activeVideoSpeedController) return false;
+  try {
+    activeVideoSpeedController.step(delta);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export interface VideoPlayerProps {
   src: string;
   fallbackUrl?: string;
@@ -345,6 +357,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     };
     const onPlay = () => {
       if (isScrubbingRef.current) return;
+      activeVideoSpeedController = {
+        id: playerSpeedTokenRef.current,
+        step: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
+      };
       clearBufferingDelay();
       setIsPlaying(true);
       setIsBuffering(false);
@@ -358,6 +374,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     };
     const onPause = () => {
       if (isScrubbingRef.current) return;
+      if (activeVideoSpeedController?.id === playerSpeedTokenRef.current) {
+        activeVideoSpeedController = null;
+      }
       clearBufferingDelay();
       setIsPlaying(false);
       setIsBuffering(false);
@@ -374,6 +393,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
       if (video.loop) {
         setIsPlaying(true);
         return;
+      }
+      if (activeVideoSpeedController?.id === playerSpeedTokenRef.current) {
+        activeVideoSpeedController = null;
       }
       setIsPlaying(false);
       setShowControls(true);
@@ -665,6 +687,34 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     if (!v) return;
     v.muted = !v.muted;
   };
+
+  const stepVideoSpeed = useCallback((delta: -1 | 1) => {
+    setSpeedIdx((prev) => {
+      const nextIdx = Math.max(0, Math.min(SPEEDS.length - 1, prev + delta));
+      if (videoRef.current) videoRef.current.playbackRate = SPEEDS[nextIdx];
+      if (nextIdx !== prev) {
+        sendClientDiagnostic('video_speed_change', {
+          speed: SPEEDS[nextIdx],
+          src: sanitizeMediaUrl(src),
+        });
+      }
+      return nextIdx;
+    });
+    resetControlsTimer();
+  }, [resetControlsTimer, src]);
+
+  const playerSpeedTokenRef = useRef<symbol>(Symbol('VideoPlayerSpeed'));
+  const stepVideoSpeedRef = useRef(stepVideoSpeed);
+  stepVideoSpeedRef.current = stepVideoSpeed;
+
+  useEffect(() => {
+    const token = playerSpeedTokenRef.current;
+    return () => {
+      if (activeVideoSpeedController?.id === token) {
+        activeVideoSpeedController = null;
+      }
+    };
+  }, []);
 
   const cycleSpeed = () => {
     const nextIdx = (speedIdx + 1) % SPEEDS.length;
@@ -1290,7 +1340,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
             )}
 
             {/* Playback speed */}
-            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title="Playback speed" aria-label="Playback speed">
+            <CVPSpeedBtn onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={cycleSpeed} title={isNonTouchDevice() ? 'Playback speed ([ / ] to adjust)' : 'Playback speed'} aria-label="Playback speed">
               {SPEEDS[speedIdx]}x
             </CVPSpeedBtn>
 

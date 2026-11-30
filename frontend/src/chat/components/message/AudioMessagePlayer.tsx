@@ -11,6 +11,7 @@ import {
   observeViewportVisibility,
   preserveKeyboardFocus,
   nonTouchTabIndex,
+  isNonTouchDevice,
 } from '../../utils';
 import { renderTextWithLinks } from '../../utils/urlLinkUtils';
 import { MessageText } from '../../ChatStyledComponents';
@@ -35,16 +36,30 @@ import {
 // --- Global Audio Coordinator ---
 // Ensures only one audio message plays at a time across the entire chat.
 type AudioPauseListener = () => void;
+type AudioSpeedStepper = (delta: -1 | 1) => void;
+
 class AudioPlaybackCoordinator {
   private activeId: string | null = null;
   private pauseActive: AudioPauseListener | null = null;
+  private stepSpeedActive: AudioSpeedStepper | null = null;
 
-  play(id: string, pauseFn: AudioPauseListener) {
+  play(id: string, pauseFn: AudioPauseListener, stepSpeedFn?: AudioSpeedStepper) {
     if (this.activeId && this.activeId !== id && this.pauseActive) {
       try { this.pauseActive(); } catch {}
     }
     this.activeId = id;
     this.pauseActive = pauseFn;
+    this.stepSpeedActive = stepSpeedFn ?? null;
+  }
+
+  stepActiveSpeed(delta: -1 | 1): boolean {
+    if (!this.activeId || !this.stepSpeedActive) return false;
+    try {
+      this.stepSpeedActive(delta);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   stop(id?: string) {
@@ -54,6 +69,7 @@ class AudioPlaybackCoordinator {
       }
       this.activeId = null;
       this.pauseActive = null;
+      this.stepSpeedActive = null;
     }
   }
 
@@ -61,6 +77,7 @@ class AudioPlaybackCoordinator {
     if (this.activeId === id) {
       this.activeId = null;
       this.pauseActive = null;
+      this.stepSpeedActive = null;
     }
   }
 }
@@ -598,7 +615,7 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = React.memo(
         try { audio.load(); } catch {}
       }
 
-      audioCoordinator.play(coordinatorId, handleCoordinatorPause);
+      audioCoordinator.play(coordinatorId, handleCoordinatorPause, stepAudioSpeed);
       const attemptId = ++playAttemptIdRef.current;
       pendingAutoPlayRef.current = true;
 
@@ -730,6 +747,31 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = React.memo(
       attemptPlay(2);
     }
   };
+
+  const stepAudioSpeed = useCallback((delta: -1 | 1) => {
+    setIsSpeedBouncing(true);
+    if (speedTimerRef.current) clearTimeout(speedTimerRef.current);
+    speedTimerRef.current = setTimeout(() => {
+      setIsSpeedBouncing(false);
+      speedTimerRef.current = null;
+    }, 260);
+    const speeds: (1 | 1.5 | 2)[] = [1, 1.5, 2];
+    setPlaybackSpeed((prev) => {
+      const currentIndex = speeds.indexOf(prev);
+      const nextIndex = Math.max(0, Math.min(speeds.length - 1, currentIndex + delta));
+      const nextSpeed = speeds[nextIndex];
+      if (audioRef.current) {
+        audioRef.current.playbackRate = nextSpeed;
+      }
+      if (nextSpeed !== prev) {
+        sendClientDiagnostic('audio_speed_change', {
+          messageId: msg.id,
+          speed: nextSpeed,
+        });
+      }
+      return nextSpeed;
+    });
+  }, [msg.id]);
 
   const handleSpeedCycle = (e: React.MouseEvent) => {
     if (isSelectModeActive) return;
@@ -1005,7 +1047,11 @@ export const AudioMessagePlayer: React.FC<AudioMessagePlayerProps> = React.memo(
                   onPointerDown={preserveKeyboardFocus}
                   onMouseDown={preserveKeyboardFocus}
                   onClick={handleSpeedCycle}
-                  title={`Playback speed: ${playbackSpeed}x (Click to cycle 1x → 1.5x → 2x)`}
+                  title={
+                    isNonTouchDevice()
+                      ? `Playback speed: ${playbackSpeed}x ([ / ] to adjust)`
+                      : `Playback speed: ${playbackSpeed}x (Click to cycle 1x → 1.5x → 2x)`
+                  }
                   aria-label={`Playback speed: ${playbackSpeed}x. Click to cycle speed.`}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

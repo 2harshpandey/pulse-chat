@@ -1,5 +1,5 @@
 import React from 'react';
-import { preserveKeyboardFocus } from '../utils';
+import { preserveKeyboardFocus, isNonTouchDevice } from '../utils';
 import {
   Header,
   HeaderTitle,
@@ -99,7 +99,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           onClick={onToggleSound}
           aria-pressed={isSoundEnabled}
           aria-label={isSoundEnabled ? 'Disable notification sounds' : 'Enable notification sounds'}
-          title={isSoundEnabled ? 'Notification sounds on' : 'Notification sounds off'}
+          title={
+            isNonTouchDevice()
+              ? (isSoundEnabled ? 'Notification sounds on (Alt+M)' : 'Notification sounds off (Alt+M)')
+              : (isSoundEnabled ? 'Notification sounds on' : 'Notification sounds off')
+          }
         >
           <SoundToggleIcon
             $enabled={isSoundEnabled}
@@ -170,6 +174,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onMouseDown={isSearchActive ? preserveKeyboardFocus : undefined}
             onClick={onOpenSearch}
             style={{ cursor: 'pointer' }}
+            title={isNonTouchDevice() ? 'Search messages (/ or Ctrl+K)' : undefined}
             aria-label="Search messages"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '18px', height: '18px' }}>

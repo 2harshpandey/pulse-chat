@@ -7,7 +7,7 @@ import { MessagesList } from './MessagesList';
 import { TypingIndicator } from '../TypingIndicator';
 import { useAlbumDownload } from '../albumDownloadManager';
 import { recordChatScroll } from '../chatScrollState';
-import { preserveKeyboardFocus } from '../utils';
+import { preserveKeyboardFocus, isNonTouchDevice } from '../utils';
 import {
   ChatWindow,
   MessagesAndScrollWrapper,
@@ -333,7 +333,7 @@ export function ChatWindowView({ chat }: ChatWindowViewProps) {
           }}
           onMouseDown={preserveKeyboardFocus}
           aria-label={scrollToLatestLabel}
-          title={scrollToLatestTitle}
+          title={isNonTouchDevice() ? `${scrollToLatestTitle} (Alt+↓)` : scrollToLatestTitle}
         >
           <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5v14"></path>

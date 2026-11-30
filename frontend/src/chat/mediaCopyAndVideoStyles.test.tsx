@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { isNonTouchDevice, isPhotoOrGif, isGifMessage, hasMediaAttachment, copyImageToClipboard } from './utils';
 import { MessageActionMenuPortal } from './components/message/MessageActionMenuPortal';
 import { MediaGalleryModal } from './components/modals/MediaGalleryModal';
@@ -7,7 +7,9 @@ import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
 import { FullEmojiPickerModal } from './components/modals/FullEmojiPickerModal';
 import { ChatFooter, type ChatFooterProps } from './components/ChatFooter';
 import { CVPBottomRow, CVPIconBtn } from './styles/chat.video.styles';
-import { VideoPlayer } from './VideoPlayer';
+import { VideoPlayer, stepActiveVideoSpeed } from './VideoPlayer';
+import { audioCoordinator } from './components/message/AudioMessagePlayer';
+import { UserSidebar } from './components/UserSidebar';
 import { MessageItem } from './MessageItem';
 import type { Message } from './types';
 
@@ -1412,5 +1414,65 @@ describe('GIF Copy Toast, Non-Touch Direct Delete, DeleteConfirmModal Escape & F
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('steps active audio and video playback speeds via audioCoordinator and stepActiveVideoSpeed', () => {
+    const audioStepSpy = vi.fn();
+    audioCoordinator.play('audio-shortcut-1', vi.fn(), audioStepSpy);
+    expect(audioCoordinator.stepActiveSpeed(1)).toBe(true);
+    expect(audioCoordinator.stepActiveSpeed(-1)).toBe(true);
+    expect(audioStepSpy).toHaveBeenNthCalledWith(1, 1);
+    expect(audioStepSpy).toHaveBeenNthCalledWith(2, -1);
+    audioCoordinator.stop('audio-shortcut-1');
+    expect(audioCoordinator.stepActiveSpeed(1)).toBe(false);
+
+    const { container, unmount } = render(<VideoPlayer src="https://res.cloudinary.com/demo/video/upload/sample.mp4" />);
+    const video = container.querySelector('video') as HTMLVideoElement;
+    fireEvent.play(video);
+    act(() => {
+      expect(stepActiveVideoSpeed(1)).toBe(true);
+    });
+    expect(video.playbackRate).toBe(1.25);
+    act(() => {
+      expect(stepActiveVideoSpeed(-1)).toBe(true);
+    });
+    expect(video.playbackRate).toBe(1);
+    fireEvent.pause(video);
+    expect(stepActiveVideoSpeed(1)).toBe(false);
+    unmount();
+  });
+
+  it('toggles UserSidebar between Online and Media tabs on pulse:toggle-sidebar-tab event', () => {
+    const origIO = globalThis.IntersectionObserver;
+    (globalThis as any).IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    try {
+      render(
+        <UserSidebar
+          isVisible={true}
+          onClose={vi.fn()}
+          onlineUsers={[{ userId: 'u1', username: 'Alice' }]}
+          currentUserId="u1"
+          roomId="global"
+          onClearChat={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      const onlineTab = screen.getByRole('tab', { name: /online/i });
+      const mediaTab = screen.getByRole('tab', { name: /media/i });
+      expect(onlineTab.getAttribute('aria-selected')).toBe('true');
+
+      fireEvent(window, new CustomEvent('pulse:toggle-sidebar-tab'));
+      expect(mediaTab.getAttribute('aria-selected')).toBe('true');
+
+      fireEvent(window, new CustomEvent('pulse:toggle-sidebar-tab'));
+      expect(onlineTab.getAttribute('aria-selected')).toBe('true');
+    } finally {
+      globalThis.IntersectionObserver = origIO;
+    }
   });
 });

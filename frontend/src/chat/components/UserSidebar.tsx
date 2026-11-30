@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Message } from '../types';
-import { copyTextToClipboard, preserveKeyboardFocus } from '../utils';
+import { copyTextToClipboard, preserveKeyboardFocus, isNonTouchDevice } from '../utils';
 import { SideMediaGallery } from './SideMediaGallery';
 import {
   SidebarBackdrop,
@@ -89,6 +89,15 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
     }
   }, [isVisible]);
 
+  // Toggle Online / Media tab via desktop keyboard shortcut (Alt+O)
+  useEffect(() => {
+    const handleToggleTab = () => {
+      setActiveTab((prev) => (prev === 'online' ? 'media' : 'online'));
+    };
+    window.addEventListener('pulse:toggle-sidebar-tab', handleToggleTab);
+    return () => window.removeEventListener('pulse:toggle-sidebar-tab', handleToggleTab);
+  }, []);
+
   const currentUser = onlineUsers.find((user) => user.userId === currentUserId);
   const otherUsers = onlineUsers.filter((user) => user.userId !== currentUserId);
   const sortedUsers = currentUser ? [currentUser, ...otherUsers] : otherUsers;
@@ -112,6 +121,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             onPointerDown={preserveKeyboardFocus}
             onMouseDown={preserveKeyboardFocus}
             onClick={() => setActiveTab('online')}
+            title={isNonTouchDevice() ? 'Online users (Alt+O)' : undefined}
           >
             <svg
               viewBox="0 0 24 24"
@@ -137,6 +147,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             onPointerDown={preserveKeyboardFocus}
             onMouseDown={preserveKeyboardFocus}
             onClick={() => setActiveTab('media')}
+            title={isNonTouchDevice() ? 'Shared media (Alt+O)' : undefined}
           >
             <svg
               viewBox="0 0 24 24"
@@ -181,7 +192,12 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
           />
         )}
 
-        <ClearChatButton onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={onClearChat}>
+        <ClearChatButton
+          onPointerDown={preserveKeyboardFocus}
+          onMouseDown={preserveKeyboardFocus}
+          onClick={onClearChat}
+          title={isNonTouchDevice() ? 'Clear chat (Alt+Shift+C)' : undefined}
+        >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="20"
@@ -201,7 +217,12 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
           Clear Chat
         </ClearChatButton>
 
-        <LogoutButton onPointerDown={preserveKeyboardFocus} onMouseDown={preserveKeyboardFocus} onClick={onLogout}>
+        <LogoutButton
+          onPointerDown={preserveKeyboardFocus}
+          onMouseDown={preserveKeyboardFocus}
+          onClick={onLogout}
+          title={isNonTouchDevice() ? 'Logout (Alt+Shift+L)' : undefined}
+        >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="20"
