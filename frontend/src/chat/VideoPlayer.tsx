@@ -756,7 +756,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     activeVideoController = {
       id: playerSpeedTokenRef.current,
       isPlaying: () => isPlayingRef.current,
-      isFullscreen: () => isFullscreenRef.current || Boolean(document.fullscreenElement || (document as any).webkitFullscreenElement),
+      isFullscreen: () => {
+        if (isFullscreenRef.current) return true;
+        const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+        return Boolean(fsEl && containerRef.current && (fsEl === containerRef.current || containerRef.current.contains(fsEl)));
+      },
       isGalleryOrFullscreen: () => isGalleryModeRef.current || isFullscreenRef.current || Boolean(document.fullscreenElement),
       getMessage: () => messageRef.current,
       stepSpeed: (delta: -1 | 1) => stepVideoSpeedRef.current(delta),
@@ -977,6 +981,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = React.memo(({
     const dur = durationRef.current || v?.duration || 0;
     if (isUploading || isRetrying || hasError || dur <= 0) return;
 
+    setShowPausedFrameOverlay(false);
     const alreadyScrubbing = isScrubbingRef.current;
     scrubSourceRef.current = source;
     isScrubbingRef.current = true;
