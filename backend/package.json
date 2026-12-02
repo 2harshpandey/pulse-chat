@@ -27,7 +27,7 @@
     "mongoose": "^8.24.9",
     "multer": "^2.4.0",
     "winston": "^3.17.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
