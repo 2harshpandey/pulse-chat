@@ -24,7 +24,7 @@
     "express-rate-limit": "^8.5.2",
     "follow-redirects": "^1.16.3",
     "helmet": "^8.2.0",
-    "mongoose": "^8.24.9",
+    "mongoose": "^9.13.4",
     "multer": "^2.4.0",
     "winston": "^3.17.0",
     "ws": "^8.21.0"
