@@ -494,16 +494,32 @@ describe('Touch Screen Long Press & Haptic Behavior', () => {
       vi.advanceTimersByTime(400);
     });
 
-    // Simulate a single tap/click on the row after scrolling
-    const touchObj = { clientX: 50, clientY: 50, identifier: 1, target: row };
-    fireEvent.touchStart(row, {
-      touches: [touchObj],
-      targetTouches: [touchObj],
-      changedTouches: [touchObj],
+    // Simulate a single tap/click on the row after scrolling (jsdom 29+ exposes PointerEvent,
+    // which @use-gesture/react uses for tap detection in modern browsers)
+    if (typeof row.setPointerCapture !== 'function') {
+      row.setPointerCapture = vi.fn();
+    }
+    if (typeof row.hasPointerCapture !== 'function') {
+      row.hasPointerCapture = vi.fn(() => false);
+    }
+    if (typeof row.releasePointerCapture !== 'function') {
+      row.releasePointerCapture = vi.fn();
+    }
+    fireEvent.pointerDown(row, {
+      clientX: 50,
+      clientY: 50,
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      isPrimary: true,
     });
-    fireEvent.touchEnd(row, {
-      touches: [],
-      changedTouches: [touchObj],
+    fireEvent.pointerUp(row, {
+      clientX: 50,
+      clientY: 50,
+      pointerId: 1,
+      button: 0,
+      buttons: 0,
+      isPrimary: true,
     });
 
     expect(onToggleSelect).toHaveBeenCalledTimes(1);
