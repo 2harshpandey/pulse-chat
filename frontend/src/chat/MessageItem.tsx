@@ -207,6 +207,7 @@ export const MessageItem = React.memo(({
     isSelectModeActive,
     handleSetReply,
     handleToggleSelectMessage,
+    readOnly,
   });
 
   const validReactions = useMemo(() => filterValidReactions(msg.reactions), [msg.reactions]);

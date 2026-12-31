@@ -186,6 +186,7 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
     isSelectModeActive,
     handleSetReply,
     handleToggleSelectMessage,
+    readOnly,
   });
 
   // Combine all reactions across primaryMessage (whole album) and all individual media items

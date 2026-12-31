@@ -217,4 +217,37 @@ describe('ChatPreviewTab', () => {
       expect(screen.queryByRole('dialog', { name: 'Image preview' })).not.toBeInTheDocument();
     });
   });
+
+  it('does not allow horizontal swipe-to-reply transform on messages in read-only preview', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        messages: [
+          {
+            id: 'swipe1',
+            userId: 'u1',
+            username: 'Alice',
+            type: 'text',
+            text: 'No swipe in preview',
+            timestamp: '2026-12-19T08:43:24.000Z',
+          },
+        ],
+        hasMore: false,
+        oldestCursor: null,
+        pinnedMessages: [],
+      }),
+    }) as any;
+
+    const { container } = render(<ChatPreviewTab admin={makeAdmin()} />);
+    await screen.findByText('No swipe in preview');
+
+    const row = container.querySelector('[data-message-id="swipe1"]') as HTMLElement;
+    expect(row).toBeTruthy();
+
+    fireEvent.pointerDown(row, { clientX: 20, clientY: 50, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
+    fireEvent.pointerMove(row, { clientX: 100, clientY: 50, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
+    fireEvent.pointerUp(row, { clientX: 100, clientY: 50, pointerId: 1, button: 0, buttons: 0, isPrimary: true });
+
+    expect(row.style.transform).toBe('');
+  });
 });

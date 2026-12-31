@@ -10,6 +10,7 @@ interface UseMessageGesturesParams {
   isSelectModeActive: boolean;
   handleSetReply: (message: Message) => void;
   handleToggleSelectMessage: (messageId: string) => void;
+  readOnly?: boolean;
 }
 
 export function useMessageGestures({
@@ -18,6 +19,7 @@ export function useMessageGestures({
   isSelectModeActive,
   handleSetReply,
   handleToggleSelectMessage,
+  readOnly = false,
 }: UseMessageGesturesParams) {
   const messageRowRef = useRef<HTMLDivElement>(null!);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,7 +86,7 @@ export function useMessageGestures({
   }, []);
 
   const triggerLongPress = useCallback(() => {
-    if (wasLongPressed.current) return;
+    if (readOnly || wasLongPressed.current) return;
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
@@ -101,7 +103,7 @@ export function useMessageGestures({
         navigator.vibrate(35);
       } catch (_) {}
     }
-  }, [msg.id, handleToggleSelectMessage]);
+  }, [msg.id, handleToggleSelectMessage, readOnly]);
 
   const isSwipeQuoteIgnoredTarget = useCallback((target: HTMLElement) => {
     if (target.closest('[data-allow-quote-swipe]')) return false;
@@ -113,6 +115,7 @@ export function useMessageGestures({
 
   useDrag(
     ({ active, movement: [mx, my], last, tap, first, event }) => {
+      if (readOnly) return;
       const target = event.target as HTMLElement;
 
       if (first) {
@@ -225,6 +228,7 @@ export function useMessageGestures({
       messageRowRef.current.style.transition = 'none';
     },
     {
+      enabled: !readOnly,
       filterTaps: true,
       eventOptions: { passive: true },
       target: messageRowRef,
