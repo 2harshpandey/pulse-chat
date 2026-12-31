@@ -1037,9 +1037,22 @@ describe('Media grouping logic (WhatsApp / Telegram style)', () => {
           username: 'TesterB',
           text: '세 번째 메시지 (same TesterB)',
         }),
+        createMsg('sys1', 'system', 'system_notification', 120, {
+          text: 'TesterB has left the chat.',
+        }),
+        createMsg('m4', 'userC', 'text', 150, {
+          username: 'TesterC',
+          text: 'After system message',
+        }),
+        createMsg('m5', 'userD', 'text', 86400 + 200, {
+          username: 'TesterD',
+          text: 'Next day after date separator',
+        }),
+        createMsg('g1', 'userE', 'image', 86400 + 210, { username: 'TesterE' }),
+        createMsg('g2', 'userE', 'image', 86400 + 215, { username: 'TesterE' }),
       ];
 
-      render(
+      const { container } = render(
         React.createElement(MessagesList, {
           historyLoaded: true,
           messages,
@@ -1085,6 +1098,16 @@ describe('Media grouping logic (WhatsApp / Telegram style)', () => {
 
       expect(screen.getAllByText('TesterA')).toHaveLength(1);
       expect(screen.getAllByText('TesterB')).toHaveLength(1);
+      expect(screen.getAllByText('TesterC')).toHaveLength(1);
+      expect(screen.getAllByText('TesterD')).toHaveLength(1);
+      expect(screen.getAllByText('TesterE')).toHaveLength(1);
+
+      expect((container.querySelector('#m1') as HTMLElement).style.marginTop).toBe('');
+      expect((container.querySelector('#m2') as HTMLElement).style.marginTop).toBe('10px');
+      expect((container.querySelector('#m3') as HTMLElement).style.marginTop).toBe('');
+      expect((container.querySelector('#m4') as HTMLElement).style.marginTop).toBe('');
+      expect((container.querySelector('#m5') as HTMLElement).style.marginTop).toBe('');
+      expect((container.querySelector('#g1') as HTMLElement).style.marginTop).toBe('10px');
 
       cleanup();
     });

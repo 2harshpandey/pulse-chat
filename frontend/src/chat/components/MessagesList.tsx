@@ -505,12 +505,21 @@ export const MessagesList = React.memo(function MessagesList({
           showDateSeparator
         );
 
+        // Add breathing room above a new sender's username badge when it directly follows another message bubble
+        const hasSenderGap = Boolean(
+          showUsername &&
+          prevMsg &&
+          prevMsg.type !== 'system_notification' &&
+          !showDateSeparator
+        );
+        const senderGapStyle = hasSenderGap ? { marginTop: '10px' } : undefined;
+
         if (item.type === 'group') {
           const isGroupPinned = item.messages.some((m) => pinnedMessageIdSet.has(m.id));
           const isGroupSelected = item.messages.some((m) => selectedMessageIds.has(m.id));
 
           return (
-            <div key={item.id} id={msg.id}>
+            <div key={item.id} id={msg.id} style={senderGapStyle}>
               {showDateSeparator && (
                 <div style={{ display: 'flex', justifyContent: 'center', margin: '1.5rem 0 1rem 0' }}>
                   <div
@@ -572,7 +581,7 @@ export const MessagesList = React.memo(function MessagesList({
         }
 
         return (
-          <div key={(msg as any).clientTempId || msg.id || `msg-${index}`} id={msg.id}>
+          <div key={(msg as any).clientTempId || msg.id || `msg-${index}`} id={msg.id} style={senderGapStyle}>
             {showDateSeparator && (
               <div style={{ display: 'flex', justifyContent: 'center', margin: '1.5rem 0 1rem 0' }}>
                 <div
