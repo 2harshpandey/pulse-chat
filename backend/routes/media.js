@@ -607,14 +607,10 @@ module.exports = (wss, broadcasts) => {
             return res.status(400).json({ error: 'File type not allowed for upload.' });
           }
 
-          let uploaded;
-          try {
-            uploaded = await uploadFileStreamToCloudinary(tmpPath, fileMime, safeName);
-          } catch (uploadError) {
-            logger.error('Failed to stream full file to Cloudinary:', uploadError);
-            trackUploadEnd(scopeHash, safeUploadId, chunkClientIp);
-            return res.status(502).json({ error: `Upload to storage failed: ${uploadError.message}` });
-          } finally {
+          let tmpCleanedUp = false;
+          const cleanupTmpFile = async () => {
+            if (tmpCleanedUp) return;
+            tmpCleanedUp = true;
             try {
               await fs.promises.unlink(tmpPath);
             } catch (e) {
@@ -622,6 +618,18 @@ module.exports = (wss, broadcasts) => {
                 logger.error(`Failed to delete temp file ${tmpPath}:`, e);
               }
             }
+          };
+
+          let uploaded;
+          try {
+            uploaded = await uploadFileStreamToCloudinary(tmpPath, fileMime, safeName);
+          } catch (uploadError) {
+            logger.error('Failed to stream full file to Cloudinary:', uploadError);
+            await cleanupTmpFile();
+            trackUploadEnd(scopeHash, safeUploadId, chunkClientIp);
+            return res.status(502).json({ error: `Upload to storage failed: ${uploadError.message}` });
+          } finally {
+            await cleanupTmpFile();
           }
 
           trackUploadEnd(scopeHash, safeUploadId, chunkClientIp);
