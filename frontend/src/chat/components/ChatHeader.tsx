@@ -185,6 +185,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
           <ChatSearchInput
             id="chat-search-input"
+            dir="auto"
             $active={isSearchActive}
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}

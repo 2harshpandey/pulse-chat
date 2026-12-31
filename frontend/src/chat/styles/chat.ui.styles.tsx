@@ -10,10 +10,13 @@ export const MessageText = styled.p`
   user-select: text; /* Allow selection on PC */
   white-space: pre-wrap;
   word-wrap: break-word;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  text-align: start;
   cursor: text;
   margin: 0;
   font-size: 0.92rem;
-  line-height: 1.35;
+  line-height: 1.48;
   .emoji-standalone {
     display: inline-block;
     font-size: 1.8rem;
@@ -48,6 +51,8 @@ export const SystemMessage = styled.div`
   width: fit-content;
   max-width: 80%;
   text-align: center;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
   box-shadow: var(--shadow-sm);
   transition: background-color 0.3s ease, color 0.3s ease;
   animation: ${systemMsgFade} 0.4s ease-out forwards;

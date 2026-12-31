@@ -247,6 +247,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
       <FilePreviewModalFooter>
         <FilePreviewCaptionInput
           ref={captionInputRef}
+          dir="auto"
           placeholder="Add a caption..."
           value={caption}
           onChange={(e) => {
@@ -259,6 +260,9 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             }
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent && ((e.nativeEvent as any).isComposing || (e as any).keyCode === 229)) {
+              return;
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               onSend();

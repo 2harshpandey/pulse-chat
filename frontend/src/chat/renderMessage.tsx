@@ -407,7 +407,7 @@ export const renderMessageContent = (
             <polyline points="14 2 14 8 20 8" />
           </svg>
           <FileAttachmentMeta>
-            <FileAttachmentName>{displayFilename}</FileAttachmentName>
+            <FileAttachmentName dir="auto">{displayFilename}</FileAttachmentName>
             <FileAttachmentDetails>{fileMetaLabel}</FileAttachmentDetails>
           </FileAttachmentMeta>
           {msg.isUploading ? (

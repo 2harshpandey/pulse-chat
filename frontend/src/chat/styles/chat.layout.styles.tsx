@@ -423,6 +423,7 @@ export const Username = styled.div<{ $sender: 'me' | 'other' }>`
   margin-bottom: 4px;
   margin-right: ${props => props.$sender === 'me' ? '8px' : '0'};
   display: inline-block;
+  unicode-bidi: isolate;
   background-color: ${props => props.$sender === 'me' ? '#DBEAFE' : '#E2E8F0'};
   color: ${props => props.$sender === 'me' ? '#1E40AF' : '#1E293B'};
   border: 1px solid ${props => props.$sender === 'me' ? 'rgba(59, 130, 246, 0.25)' : '#CBD5E1'};

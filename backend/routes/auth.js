@@ -12,6 +12,7 @@ const TempLink = require('../models/tempLink');
 const Room = require('../models/room');
 const User = require('../models/user');
 const { timingSafeEqualStr, verifyPasswordAsync, hashPasswordAsync, generateSessionToken, hashSessionToken, hasStoredSessionToken, matchesStoredSessionToken } = require('../security');
+const { normalizeUsername, toUsernameKey } = require('../unicode');
 const {
   getRoomState,
   userFingerprints,
@@ -57,11 +58,11 @@ async function resolveUsernameCollision({ roomId, username, userId, ip, userAgen
   if (!username || typeof username !== 'string') return true;
 
   const { onlineUsers, pendingDisconnects, filePickerPresenceByUsername } = roomState;
-  const normalised = username.trim().toLowerCase();
+  const normalised = toUsernameKey(username);
 
   let takenUser = null;
   for (const u of onlineUsers.values()) {
-    if (u.username && u.username.trim().toLowerCase() === normalised && u.userId !== userId) {
+    if (u.username && toUsernameKey(u.username) === normalised && u.userId !== userId) {
       takenUser = u;
       break;
     }
@@ -279,7 +280,7 @@ const issueAuthenticatedSession = ({
   loggedInUsers,
   viaTempLink = false,
 }) => {
-  const cleanUsername = typeof username === 'string' ? username.trim() : undefined;
+  const cleanUsername = typeof username === 'string' ? normalizeUsername(username) : undefined;
   const sessionToken = generateSessionToken(effectiveUserId, roomId);
   const sessionTokenHash = hashSessionToken(sessionToken);
 
@@ -645,10 +646,10 @@ router.get('/api/users/check-username', authLimiter, async (req, res) => {
   }
 
   const { onlineUsers } = getRoomState(canonicalRoomId);
-  const normalised = username.trim().toLowerCase();
+  const normalised = toUsernameKey(username);
   let taken = false;
   for (const u of onlineUsers.values()) {
-    if (u.username && u.username.trim().toLowerCase() === normalised && (!safeUserId || u.userId !== safeUserId)) {
+    if (u.username && toUsernameKey(u.username) === normalised && (!safeUserId || u.userId !== safeUserId)) {
       taken = true;
       break;
     }

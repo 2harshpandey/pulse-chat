@@ -165,13 +165,17 @@ const runWithSafeRedirects = async (executor, initialUrl, options = {}) => {
   throw new Error('Too many redirects.');
 };
 
+const { stripFilenameBidiControls, sliceByCodePoints } = require('./unicode');
+
 const sanitizeDownloadFilename = (name, fallback = 'download') => {
-  const raw = String(name || '').trim();
-  const cleaned = raw
-    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 140);
+  const raw = stripFilenameBidiControls(String(name || '')).trim();
+  const cleaned = sliceByCodePoints(
+    raw
+      .replace(/[\\/:*?"<>|\u0000-\u001F\u007F]/g, '_')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    140
+  );
   return cleaned || fallback;
 };
 

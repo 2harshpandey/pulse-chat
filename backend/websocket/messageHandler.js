@@ -8,6 +8,16 @@ const Message = require('../models/message');
 const MessageEvent = require('../models/messageEvent');
 const { toClientMessage, toPublicClientMessage } = require('../middleware');
 const { isTrustedMediaUrl } = require('../security');
+const {
+  MAX_MESSAGE_CHARS,
+  MAX_MESSAGE_BYTES,
+  hasVisibleText,
+  normalizeMessageText,
+  normalizeUsername,
+  stripFilenameBidiControls,
+  getUtf8ByteLength,
+  sliceByCodePoints,
+} = require('../unicode');
 const { isSocketSessionValid } = require('../sessionService');
 const { markRepliesAsDeleted } = require('../roomAccess');
 const { normalizeReactionEmoji, filterValidReactions, toReactionMap } = require('../reactions');
@@ -30,7 +40,7 @@ const buildSafeReplyingTo = (rt) => {
   if (!rt || typeof rt !== 'object') return null;
   const safe = {};
   if (typeof rt.id === 'string')        safe.id        = rt.id.slice(0, 255);
-  if (typeof rt.text === 'string')      safe.text      = rt.text.slice(0, 500);
+  if (typeof rt.text === 'string')      safe.text      = sliceByCodePoints(normalizeMessageText(rt.text), 500);
   if (typeof rt.url === 'string') {
     const trimmedUrl = rt.url.trim();
     if (/^(https?:\/\/|\/api\/)/i.test(trimmedUrl) && !trimmedUrl.startsWith('blob:')) {
@@ -165,11 +175,16 @@ const handleEdit = async ({ ws, parsedMessage, wss, broadcastToAdmins }) => {
   const roomId = ws.roomId || 'me';
 
   if (!messageId || typeof messageId !== 'string') return;
-  if (typeof newText !== 'string' || !newText.trim() || newText.length > 5000) {
+  if (typeof newText !== 'string') {
     ws.send(JSON.stringify({ type: 'error', message: 'Invalid message text.' }));
     return;
   }
-  const safeText = newText.trim();
+  const normalizedNewText = normalizeMessageText(newText);
+  if (!hasVisibleText(normalizedNewText) || normalizedNewText.length > MAX_MESSAGE_CHARS || getUtf8ByteLength(normalizedNewText) > MAX_MESSAGE_BYTES) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Invalid message text.' }));
+    return;
+  }
+  const safeText = normalizedNewText.trim();
 
   const msg = await Message.findOne({ id: messageId, roomId });
   if (!msg || msg.isDeleted || msg.vanished) return;
@@ -500,8 +515,8 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
     logger.info(`[DIAG] Media message received: type=${sanitisedMessage.type} id=${sanitisedMessage.id} url=${sanitisedMessage.url ? sanitisedMessage.url.substring(0, 80) : 'MISSING'}`);
   }
 
-  const rawText = typeof sanitisedMessage.text === 'string' ? sanitisedMessage.text : '';
-  if (rawText.length > 5000) {
+  const rawText = typeof sanitisedMessage.text === 'string' ? normalizeMessageText(sanitisedMessage.text) : '';
+  if (rawText.length > MAX_MESSAGE_CHARS || getUtf8ByteLength(rawText) > MAX_MESSAGE_BYTES) {
     ws.send(JSON.stringify({ type: 'error', message: 'Message text exceeds 5000 characters limit.' }));
     return;
   }
@@ -515,7 +530,7 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
     : 'text';
 
   const verifiedUserId = String(ws.userId || '').trim();
-  const verifiedUsername = String(ws.username || 'Anonymous').trim();
+  const verifiedUsername = normalizeUsername(ws.username || 'Anonymous') || 'Anonymous';
 
   const safeWaveform = Array.isArray(sanitisedMessage.waveform)
     ? sanitisedMessage.waveform
@@ -524,8 +539,8 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
         .filter((n) => Number.isFinite(n) && n >= 0 && n <= 1)
     : undefined;
 
-  // Reject empty text messages
-  if (safeType === 'text' && !rawText.trim()) {
+  // Reject empty or invisible/zero-width-only text messages
+  if (safeType === 'text' && !hasVisibleText(rawText)) {
     logger.warn(`Rejected empty text message from user '${verifiedUsername}' (${verifiedUserId}) in room '${roomId}'`);
     return;
   }
@@ -547,7 +562,7 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
     type: safeType,
     text: rawText,
     url: typeof sanitisedMessage.url === 'string' && !sanitisedMessage.url.startsWith('blob:') ? sanitisedMessage.url : undefined,
-    originalName: typeof sanitisedMessage.originalName === 'string' ? sanitisedMessage.originalName.slice(0, 255) : undefined,
+    originalName: typeof sanitisedMessage.originalName === 'string' ? sliceByCodePoints(stripFilenameBidiControls(sanitisedMessage.originalName), 255) : undefined,
     size: Number.isFinite(sanitisedMessage.size) ? Number(sanitisedMessage.size) : undefined,
     duration: Number.isFinite(sanitisedMessage.duration) ? Number(sanitisedMessage.duration) : undefined,
     waveform: safeWaveform,

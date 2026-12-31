@@ -574,6 +574,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                           rows={1}
                           id="chat-message-input"
                           name="chatMessage"
+                          dir="auto"
                           disabled={!isConnected}
                           placeholder={
                             !isConnected

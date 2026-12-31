@@ -427,6 +427,9 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
             }
           }}
           onSearchKeyDown={(e) => {
+            if (e.nativeEvent && ((e.nativeEvent as any).isComposing || (e as any).keyCode === 229)) {
+              return;
+            }
             if (e.key === 'Escape') {
               c.search.resetSearch();
             } else if (e.key === 'Enter') {
