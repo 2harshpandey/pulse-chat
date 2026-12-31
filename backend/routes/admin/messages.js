@@ -81,6 +81,62 @@ module.exports = (wss, broadcasts) => {
     res.json(messages.reverse().map(toClientMessage));
   });
 
+  // Read-only chat preview for authenticated admins (zero temp links, user records, or audit logs).
+  // Uses toPublicClientMessage so deleted/vanished items match the exact user-facing tombstone UI.
+  router.get('/api/admin/chat-preview', adminLimiter, adminAuth, async (req, res) => {
+    try {
+      const roomId = req.roomId;
+      const rawLimit = req.query.limit;
+      if (rawLimit !== undefined && typeof rawLimit !== 'string') {
+        return res.status(400).json({ error: 'Invalid limit parameter.' });
+      }
+      const requestedLimit = rawLimit !== undefined ? parseInt(rawLimit, 10) : 100;
+      const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 100;
+
+      const query = { roomId };
+      if (req.query.before !== undefined) {
+        if (typeof req.query.before !== 'string' || !req.query.before.trim()) {
+          return res.status(400).json({ error: 'Invalid before cursor.' });
+        }
+        const beforeDate = new Date(req.query.before);
+        if (Number.isNaN(beforeDate.getTime())) {
+          return res.status(400).json({ error: 'Invalid before cursor.' });
+        }
+        query.createdAt = { $lt: beforeDate };
+      }
+
+      const docs = await Message.find(query).sort({ createdAt: -1 }).limit(limit + 1).lean();
+      const hasMore = docs.length > limit;
+      const pageDocs = hasMore ? docs.slice(0, limit) : docs;
+      const ordered = pageDocs.reverse();
+      const oldestDoc = ordered.length > 0 ? ordered[0] : null;
+      const oldestCursorRaw = oldestDoc?.createdAt || oldestDoc?.timestamp || null;
+      const oldestCursor = oldestCursorRaw ? new Date(oldestCursorRaw).toISOString() : null;
+
+      const roomState = getRoomState(roomId);
+      const now = Date.now();
+      const pinnedMessages = Array.isArray(roomState?.pinnedMessages)
+        ? roomState.pinnedMessages
+            .filter((p) => {
+              if (!p || typeof p.id !== 'string' || !p.id) return false;
+              const exp = p.expiresAt ? new Date(p.expiresAt).getTime() : null;
+              return !exp || Number.isNaN(exp) || exp > now;
+            })
+            .map((p) => ({ id: p.id }))
+        : [];
+
+      res.json({
+        messages: ordered.map(toPublicClientMessage),
+        hasMore,
+        oldestCursor,
+        pinnedMessages,
+      });
+    } catch (err) {
+      logger.error('Failed to load admin chat preview:', err);
+      res.status(500).json({ error: 'Failed to load chat preview.' });
+    }
+  });
+
   router.get('/api/admin/export-full-db', adminLimiter, adminAuth, async (req, res) => {
     if (!req.isSuperAdmin) return res.status(403).json({ error: 'Forbidden' });
     const cursor = Message.find({}).sort({ createdAt: 1 }).lean().cursor();

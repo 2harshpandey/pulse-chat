@@ -16,6 +16,7 @@ import {
   AdminLoginView,
   AdminModals,
   MessagesTab,
+  ChatPreviewTab,
   UsersTab,
   ReportsTab,
   AccessLinksTab,
@@ -139,6 +140,9 @@ const Admin = () => {
         <TabButton active={admin.activeTab === 'messages'} onClick={() => admin.setActiveTab('messages')}>
           Message Log
         </TabButton>
+        <TabButton active={admin.activeTab === 'preview'} onClick={() => admin.setActiveTab('preview')}>
+          Chat Preview
+        </TabButton>
         <TabButton active={admin.activeTab === 'users'} onClick={() => admin.setActiveTab('users')}>
           Users
         </TabButton>
@@ -173,6 +177,7 @@ const Admin = () => {
 
       <TabContent>
         {admin.activeTab === 'messages' && <MessagesTab admin={admin} />}
+        {admin.activeTab === 'preview' && <ChatPreviewTab admin={admin} />}
         {admin.activeTab === 'users' && <UsersTab admin={admin} />}
         {admin.activeTab === 'reports' && <ReportsTab admin={admin} />}
         {admin.activeTab === 'access' && <AccessLinksTab admin={admin} />}

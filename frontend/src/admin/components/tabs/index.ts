@@ -1,4 +1,5 @@
 export * from './MessagesTab';
+export * from './ChatPreviewTab';
 export * from './UsersTab';
 export * from './ReportsTab';
 export * from './AccessLinksTab';

@@ -141,6 +141,7 @@ export interface MessageItemProps {
   onMediaError?: (messageId: string, url?: string) => void;
   quotedGroupInfo?: { count: number; primaryId: string; caption?: string };
   quotedPreviewThumbUrl?: string;
+  readOnly?: boolean;
   onOpenQuotedMedia?: (targetId: string, replyingTo?: any, customMessages?: Message[]) => boolean | void;
   onShowToast?: (msg: string) => void;
 }

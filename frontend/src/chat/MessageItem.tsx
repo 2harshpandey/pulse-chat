@@ -73,6 +73,7 @@ export const MessageItem = React.memo(({
   quotedGroupInfo,
   quotedPreviewThumbUrl: passedQuotedThumbUrl,
   onOpenQuotedMedia,
+  readOnly = false,
   onShowToast,
 }: MessageItemProps) => {
   const isEditing = editingMessageId === msg.id;
@@ -284,9 +285,9 @@ export const MessageItem = React.memo(({
         $isSelected={isSelected}
         $isActiveDeleteMenu={activeDeleteMenu === msg.id}
         $isGrouped={!showUsername}
-        onClickCapture={handleClickCapture}
-        onContextMenu={handleContextMenu}
-        onDoubleClick={(e) => {
+        onClickCapture={readOnly ? undefined : handleClickCapture}
+        onContextMenu={readOnly ? undefined : handleContextMenu}
+        onDoubleClick={readOnly ? undefined : (e) => {
           if (!isMobileView && !isSelectModeActive) {
             // Only quote when double-clicking *outside* the message bubble
             // (i.e. the empty space beside the bubble). If the double-click
@@ -299,12 +300,12 @@ export const MessageItem = React.memo(({
             handleSetReply(msg);
           }
         }}
-        onMouseDown={handleLongPressStart}
-        onMouseUp={handleLongPressEnd}
-        onTouchStart={handleLongPressStart}
-        onTouchMove={handleLongPressMove}
-        onTouchEnd={handleLongPressEnd}
-        onTouchCancel={handleLongPressCancel}
+        onMouseDown={readOnly ? undefined : handleLongPressStart}
+        onMouseUp={readOnly ? undefined : handleLongPressEnd}
+        onTouchStart={readOnly ? undefined : handleLongPressStart}
+        onTouchMove={readOnly ? undefined : handleLongPressMove}
+        onTouchEnd={readOnly ? undefined : handleLongPressEnd}
+        onTouchCancel={readOnly ? undefined : handleLongPressCancel}
       >
         {isSelectModeActive && (!isMobileView || selectedMessages.length > 1) && (
           <SelectCheckboxContainer
@@ -361,7 +362,7 @@ export const MessageItem = React.memo(({
                 <MessageText style={{ fontStyle: 'italic', color: sender === 'me' ? '#bfdbfe' : '#a0aec0' }}>
                   {msg.deletedBy === 'admin' ? 'This message has been deleted by an admin.' : (msg.deletedBy === currentUserId ? 'You deleted this message.' : 'This message has been deleted.')}
                 </MessageText>
-                {!isMobileView && (
+                {!readOnly && !isMobileView && (
                   <MessageDesktopActions
                     msgId={msg.id}
                     sender={sender}
@@ -376,7 +377,7 @@ export const MessageItem = React.memo(({
               </>
             ) : (
               <>
-                {!isMobileView && (
+                {!readOnly && !isMobileView && (
                   <MessageDesktopActions
                     msgId={msg.id}
                     sender={sender}
@@ -430,7 +431,7 @@ export const MessageItem = React.memo(({
           </MessageBubble>
         </div>
       </MessageRow>
-      {activeDeleteMenu === msg.id && (
+      {!readOnly && activeDeleteMenu === msg.id && (
         <MessageActionMenuPortal
           msg={msg}
           menuPos={menuPos}

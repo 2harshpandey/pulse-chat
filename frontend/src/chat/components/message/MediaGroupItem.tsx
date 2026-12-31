@@ -90,6 +90,7 @@ export interface MediaGroupItemProps {
   quotedPreviewThumbUrl?: string;
   onOpenQuotedMedia?: (targetId: string, replyingTo?: any, customMessages?: Message[]) => boolean | void;
   onShowToast?: (msg: string) => void;
+  readOnly?: boolean;
 }
 
 export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
@@ -127,6 +128,7 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
   quotedPreviewThumbUrl: passedQuotedThumbUrl,
   onOpenQuotedMedia,
   onShowToast,
+  readOnly = false,
 }) => {
   const messageBubbleRef = useRef<HTMLDivElement>(null!);
   const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right?: number; left?: number } | null>(null);
@@ -304,9 +306,9 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
         $isSelected={isSelected}
         $isActiveDeleteMenu={activeDeleteMenu === primaryMessage.id}
         $isGrouped={!showUsername}
-        onClickCapture={handleClickCapture}
-        onContextMenu={handleContextMenu}
-        onDoubleClick={(e) => {
+        onClickCapture={readOnly ? undefined : handleClickCapture}
+        onContextMenu={readOnly ? undefined : handleContextMenu}
+        onDoubleClick={readOnly ? undefined : (e) => {
           if (!isMobileView && !isSelectModeActive) {
             if (messageBubbleRef.current && messageBubbleRef.current.contains(e.target as Node)) {
               return;
@@ -315,12 +317,12 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
             handleSetReply(groupReplyTarget);
           }
         }}
-        onMouseDown={handleLongPressStart}
-        onMouseUp={handleLongPressEnd}
-        onTouchStart={handleLongPressStart}
-        onTouchMove={handleLongPressMove}
-        onTouchEnd={handleLongPressEnd}
-        onTouchCancel={handleLongPressCancel}
+        onMouseDown={readOnly ? undefined : handleLongPressStart}
+        onMouseUp={readOnly ? undefined : handleLongPressEnd}
+        onTouchStart={readOnly ? undefined : handleLongPressStart}
+        onTouchMove={readOnly ? undefined : handleLongPressMove}
+        onTouchEnd={readOnly ? undefined : handleLongPressEnd}
+        onTouchCancel={readOnly ? undefined : handleLongPressCancel}
       >
         {isSelectModeActive && (!isMobileView || selectedMessages.length > 1) && (
           <SelectCheckboxContainer
@@ -378,7 +380,7 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
               constrainWidth={true}
             />
 
-            {!isMobileView && (
+            {!readOnly && !isMobileView && (
               <MessageDesktopActions
                 msgId={primaryMessage.id}
                 sender={sender}
@@ -635,7 +637,7 @@ export const MediaGroupItem: React.FC<MediaGroupItemProps> = React.memo(({
         </div>
       </MessageRow>
 
-      {activeDeleteMenu === primaryMessage.id && (
+      {!readOnly && activeDeleteMenu === primaryMessage.id && (
         <MessageActionMenuPortal
           msg={groupReplyTarget}
           menuPos={menuPos}
