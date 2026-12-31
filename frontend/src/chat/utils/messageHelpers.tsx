@@ -22,10 +22,22 @@ export const getMessageElementId = (rawId: any): string => {
 
 export const normalizeOverlayText = (value: string): string => value.replace(/\u00A0/g, ' ');
 
+const normalizeSenderUsername = (username: unknown): string => {
+  if (typeof username !== 'string') return '';
+  const normalized = typeof username.normalize === 'function' ? username.normalize('NFC') : username;
+  return normalized.trim();
+};
+
+export const isSameMessageSender = (a?: Message | null, b?: Message | null): boolean => {
+  if (!a || !b) return false;
+  if (!a.userId || !b.userId || a.userId !== b.userId) return false;
+  return normalizeSenderUsername(a.username) === normalizeSenderUsername(b.username);
+};
+
 export const isGroupStartMessage = (current: Message, prev?: Message | null): boolean => {
   if (!prev) return true;
   if (prev.type === 'system_notification') return true;
-  if (prev.userId !== current.userId) return true;
+  if (!isSameMessageSender(prev, current)) return true;
   const currentTs = current.timestamp || current.createdAt;
   const prevTs = prev.timestamp || prev.createdAt;
   if (currentTs && prevTs) {

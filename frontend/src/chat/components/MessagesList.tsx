@@ -4,7 +4,13 @@ import { SystemMessage } from '../Chat.styles';
 import { MessageItem } from '../MessageItem';
 import { MediaGroupItem } from './message';
 
-import { isGiphyUrl, setAudioDurationCache, getQuotedPreviewThumbUrl, normalizeMessageId } from '../utils';
+import {
+  isGiphyUrl,
+  isSameMessageSender,
+  setAudioDurationCache,
+  getQuotedPreviewThumbUrl,
+  normalizeMessageId,
+} from '../utils';
 import { isAudioMedia, PHOTO_ONLY_URL_RE, VIDEO_URL_RE } from '../../shared/mediaTypes';
 
 const NOOP_OPEN_MEDIA_GALLERY = () => {};
@@ -62,7 +68,7 @@ export const groupMessages = (messages: Message[]): MessageListItem[] => {
       currentGroup.push(msg);
     } else {
       const prevMsg = currentGroup[currentGroup.length - 1];
-      const isSameUser = prevMsg.userId === msg.userId;
+      const isSameUser = isSameMessageSender(prevMsg, msg);
       const isSameDay =
         Boolean(prevMsg.timestamp && msg.timestamp) &&
         new Date(prevMsg.timestamp).toDateString() === new Date(msg.timestamp).toDateString();
@@ -495,7 +501,7 @@ export const MessagesList = React.memo(function MessagesList({
         const showUsername = Boolean(
           !prevMsg ||
           prevMsg.type === 'system_notification' ||
-          prevMsg.userId !== msg.userId ||
+          !isSameMessageSender(prevMsg, msg) ||
           showDateSeparator
         );
 

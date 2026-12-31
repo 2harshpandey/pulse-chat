@@ -932,6 +932,163 @@ describe('Media grouping logic (WhatsApp / Telegram style)', () => {
       cleanup();
     });
   });
+
+  describe('Same-userId username change grouping edge cases', () => {
+    it('isSameMessageSender distinguishes renamed users, casing changes, and malformed IDs while normalizing whitespace and Hangul NFC/NFD', async () => {
+      const { isSameMessageSender } = await import('./utils');
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: 'TesterA' }),
+          createMsg('2', 'mxu665', 'text', 60, { username: 'TesterB' })
+        )
+      ).toBe(false);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: 'testera' }),
+          createMsg('2', 'mxu665', 'text', 60, { username: 'TesterA' })
+        )
+      ).toBe(false);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: 'TesterA' }),
+          createMsg('2', 'mxu665', 'text', 60, { username: ' TesterA ' })
+        )
+      ).toBe(true);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: '테스트'.normalize('NFC') }),
+          createMsg('2', 'mxu665', 'text', 60, { username: '테스트'.normalize('NFD') })
+        )
+      ).toBe(true);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', '', 'text', 0, { username: 'TesterA' }),
+          createMsg('2', '', 'text', 60, { username: 'TesterA' })
+        )
+      ).toBe(false);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: undefined as any }),
+          createMsg('2', 'mxu665', 'text', 60, { username: 'TesterB' })
+        )
+      ).toBe(false);
+
+      expect(
+        isSameMessageSender(
+          createMsg('1', 'mxu665', 'text', 0, { username: 'TesterA' }),
+          createMsg('2', 'mxu665', 'text', 60, { username: undefined as any })
+        )
+      ).toBe(false);
+    });
+
+    it('isGroupStartMessage breaks groups on TesterA -> TesterB -> TesterA with the same userId and keeps identical senders grouped', async () => {
+      const { isGroupStartMessage } = await import('./utils');
+      const m1 = createMsg('1', 'mxu665', 'text', 0, { username: 'TesterA' });
+      const m2 = createMsg('2', 'mxu665', 'text', 60, { username: 'TesterB' });
+      const m3 = createMsg('3', 'mxu665', 'text', 120, { username: 'TesterB' });
+      const m4 = createMsg('4', 'mxu665', 'text', 180, { username: 'TesterA' });
+
+      expect(isGroupStartMessage(m1, null)).toBe(true);
+      expect(isGroupStartMessage(m2, m1)).toBe(true);
+      expect(isGroupStartMessage(m3, m2)).toBe(false);
+      expect(isGroupStartMessage(m4, m3)).toBe(true);
+    });
+
+    it('groupMessages splits consecutive media from the same userId when username changes', () => {
+      const msgs = [
+        createMsg('1', 'mxu665', 'image', 0, { username: 'TesterA' }),
+        createMsg('2', 'mxu665', 'image', 10, { username: 'TesterB' }),
+        createMsg('3', 'mxu665', 'image', 20, { username: 'TesterB' }),
+      ];
+      const result = groupMessages(msgs);
+      expect(result).toHaveLength(2);
+      expect(result[0].type).toBe('single');
+      if (result[0].type === 'single') {
+        expect(result[0].message.username).toBe('TesterA');
+      }
+      expect(result[1].type).toBe('group');
+      if (result[1].type === 'group') {
+        expect(result[1].messages).toHaveLength(2);
+        expect(result[1].primaryMessage.username).toBe('TesterB');
+      }
+    });
+
+    it('MessagesList displays both TesterA and TesterB headers when consecutive persisted messages share a userId', async () => {
+      const React = await import('react');
+      const { render, screen, cleanup } = await import('@testing-library/react');
+      const { MessagesList } = await import('./components/MessagesList');
+
+      const messages: Message[] = [
+        createMsg('m1', 'mxu665g3h02y8v9zft6l1l7kd55', 'text', 0, {
+          username: 'TesterA',
+          text: '안녕하세요! 테스트 메시지 1: 한글 입력 확인 🎉 (PulseChat)',
+        }),
+        createMsg('m2', 'mxu665g3h02y8v9zft6l1l7kd55', 'text', 61, {
+          username: 'TesterB',
+          text: '두 번째 테스트 메시지입니다.\n줄바꿈과 한글 표시를 확인합니다.\n— PulseChat 테스트',
+        }),
+        createMsg('m3', 'mxu665g3h02y8v9zft6l1l7kd55', 'text', 90, {
+          username: 'TesterB',
+          text: '세 번째 메시지 (same TesterB)',
+        }),
+      ];
+
+      render(
+        React.createElement(MessagesList, {
+          historyLoaded: true,
+          messages,
+          pinnedMessages: [],
+          currentUserId: 'admin-viewer',
+          handleSetReply: vi.fn(),
+          handleReact: vi.fn(),
+          handleOpenDeleteMenu: vi.fn(),
+          openLightbox: vi.fn(),
+          loadedMediaMessageSet: new Set<string>(),
+          onRequestMediaLoad: vi.fn(),
+          mediaLoadProgressById: {},
+          loadedMediaSrcById: {},
+          onRequestDownload: vi.fn(),
+          handleResumeUpload: vi.fn(),
+          handleCancelUpload: vi.fn(),
+          scrollToMessage: vi.fn(),
+          isSelectModeActive: false,
+          selectedMessageIds: new Set<string>(),
+          selectedMessages: [],
+          handleToggleSelectMessage: vi.fn(),
+          setActiveDeleteMenu: vi.fn(),
+          activeDeleteMenu: null,
+          deleteMenuRef: { current: null },
+          editingMessageId: null,
+          handleSetEditingMessageId: vi.fn(),
+          handleStartEdit: vi.fn(),
+          handleCancelEdit: vi.fn(),
+          deleteForMe: vi.fn(),
+          deleteForEveryone: vi.fn(),
+          onVideoFullscreenEnter: vi.fn(),
+          handleCopy: vi.fn(),
+          handleOpenReport: vi.fn(),
+          handleCancelSelectMode: vi.fn(),
+          isMobileView: false,
+          onOpenReactionPicker: vi.fn(),
+          setReactionsPopup: vi.fn(),
+          handleOpenFullEmojiPicker: vi.fn(),
+          reactionPickerData: null,
+          onMediaLoadError: vi.fn(),
+        })
+      );
+
+      expect(screen.getAllByText('TesterA')).toHaveLength(1);
+      expect(screen.getAllByText('TesterB')).toHaveLength(1);
+
+      cleanup();
+    });
+  });
 });
 
 
