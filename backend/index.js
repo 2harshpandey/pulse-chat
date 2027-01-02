@@ -265,12 +265,28 @@ app.use('/api/rooms', roomsRouter);
 // ---------------------------------------------------------------------------
 // Load persisted chat state from MongoDB
 // ---------------------------------------------------------------------------
-const { sanitizeChatFontId } = require('./fonts');
+const { sanitizeChatFontId, sanitizeChatFontBoolean } = require('./fonts');
 
 let chatStateLoaded = false;
 const loadGlobalChatState = async () => {
   if (chatStateLoaded || mongoose.connection.readyState !== 1) return;
   try {
+    // Drop orphaned legacy unique index 'key_1' from an older ChatState schema so
+    // upserting documents for multiple rooms never fails with E11000 ({ key: null }).
+    try {
+      await ChatState.collection.dropIndex('key_1');
+      logger.info('Dropped orphaned legacy index "key_1" from chatstates collection.');
+    } catch (idxErr) {
+      if (
+        idxErr?.code !== 26 &&
+        idxErr?.code !== 27 &&
+        idxErr?.codeName !== 'NamespaceNotFound' &&
+        idxErr?.codeName !== 'IndexNotFound'
+      ) {
+        logger.warn('Could not check/drop legacy chatstates index "key_1":', idxErr?.message);
+      }
+    }
+
     const states = await ChatState.find({});
     states.forEach(state => {
       const roomState = getRoomState(state.roomId);
@@ -280,6 +296,8 @@ const loadGlobalChatState = async () => {
       if (state.chatFont) {
         roomState.chatFont = sanitizeChatFontId(state.chatFont);
       }
+      roomState.chatFontBold = sanitizeChatFontBoolean(state.chatFontBold);
+      roomState.chatFontItalic = sanitizeChatFontBoolean(state.chatFontItalic);
       roomState.chatFontLoaded = true;
     });
     chatStateLoaded = true;

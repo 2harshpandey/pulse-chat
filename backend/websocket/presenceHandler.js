@@ -11,7 +11,7 @@ const AuditLog = require('../models/auditLog');
 const { timingSafeEqualStr, generateSessionToken, verifySignedSessionToken, hashSessionToken, hasStoredSessionToken } = require('../security');
 const { verifyActiveSessionToken, doesTokenMatchInMemorySession, isSocketSessionValid } = require('../sessionService');
 const { extractIp, generateDeviceHash, toPublicClientMessage, isUserBlocked, isLoginLocked, toSafeLoggedInUserList } = require('../middleware');
-const { sanitizeChatFontId } = require('../fonts');
+const { sanitizeChatFontId, sanitizeChatFontBoolean } = require('../fonts');
 const {
   getRoomState,
   userFingerprints,
@@ -513,8 +513,10 @@ const handleUserJoin = async ({
   // Hydrate persisted room font BEFORE mutating presence/session maps if room state was pruned or cold
   if (!roomState.chatFontLoaded && mongoose.connection.readyState === 1) {
     try {
-      const fontDoc = await ChatState.findOne({ roomId }).select('chatFont').lean();
+      const fontDoc = await ChatState.findOne({ roomId }).select('chatFont chatFontBold chatFontItalic').lean();
       roomState.chatFont = sanitizeChatFontId(fontDoc?.chatFont ?? roomState.chatFont);
+      roomState.chatFontBold = sanitizeChatFontBoolean(fontDoc?.chatFontBold ?? roomState.chatFontBold);
+      roomState.chatFontItalic = sanitizeChatFontBoolean(fontDoc?.chatFontItalic ?? roomState.chatFontItalic);
       roomState.chatFontLoaded = true;
     } catch (fontErr) {
       logger.warn('Failed to hydrate room chatFont on join:', fontErr?.message);
@@ -607,6 +609,8 @@ const handleUserJoin = async ({
     username,
     roomId,
     chatFont: sanitizeChatFontId(roomState.chatFont),
+    chatFontBold: sanitizeChatFontBoolean(roomState.chatFontBold),
+    chatFontItalic: sanitizeChatFontBoolean(roomState.chatFontItalic),
   }));
 
   // Persist hashed session token to MongoDB User document (never store plaintext tokens)

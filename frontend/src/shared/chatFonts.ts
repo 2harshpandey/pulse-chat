@@ -58,7 +58,8 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
     tagline: 'Soft, rounded & friendly',
     specimen: 'Aa',
     fontFamily: `'Poppins', 'Plus Jakarta Sans', system-ui, ${MULTILINGUAL_FALLBACKS}, sans-serif`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap',
+    googleFontsUrl:
+      'https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap',
   },
   {
     id: 'lora',
@@ -67,7 +68,8 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
     tagline: 'Warm, editorial & literary',
     specimen: 'Aa',
     fontFamily: `'Lora', Georgia, 'Times New Roman', ${MULTILINGUAL_FALLBACKS}, serif`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap',
+    googleFontsUrl:
+      'https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap',
   },
   {
     id: 'merriweather',
@@ -76,7 +78,8 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
     tagline: 'Classic high-contrast serif',
     specimen: 'Aa',
     fontFamily: `'Merriweather', Georgia, 'Times New Roman', ${MULTILINGUAL_FALLBACKS}, serif`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap',
+    googleFontsUrl:
+      'https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&display=swap',
   },
   {
     id: 'jetbrains-mono',
@@ -85,17 +88,19 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
     tagline: 'Crisp developer monospace',
     specimen: 'Aa',
     fontFamily: `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, ${MULTILINGUAL_FALLBACKS}, monospace`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap',
+    googleFontsUrl:
+      'https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap',
   },
   {
     id: 'cursive',
-    label: 'Oleo Script',
+    label: 'Lobster Two',
     category: 'Cursive',
-    tagline: 'Crisp, computer-drawn slanted cursive',
+    tagline: 'Sleek, balanced modern cursive',
     specimen: 'Aa',
-    fontFamily: `'Oleo Script', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Oleo+Script:wght@400;700&display=swap',
-    opticalScale: 1.12,
+    fontFamily: `'Lobster Two', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
+    googleFontsUrl:
+      'https://fonts.googleapis.com/css2?family=Lobster+Two:ital,wght@0,400;0,700;1,400;1,700&display=swap',
+    opticalScale: 1.08,
   },
 ]);
 
@@ -120,18 +125,41 @@ export function sanitizeChatFontId(rawId: unknown): ChatFontId {
   return resolveChatFont(rawId).id;
 }
 
+export function sanitizeChatFontBoolean(value: unknown): boolean {
+  return value === true;
+}
+
+export function formatChatFontStyleLabel(
+  label: string,
+  bold: boolean,
+  italic: boolean
+): string {
+  const styles: string[] = [];
+  if (bold) styles.push('Bold');
+  if (italic) styles.push('Italic');
+  return styles.length > 0 ? `${label} · ${styles.join(' + ')}` : label;
+}
+
 /**
  * Returns the CSS custom properties used by Chat and ChatPreviewTab
- * so both surfaces apply the exact same font stack and optical scale.
+ * so both surfaces apply the exact same font stack, scale, weight, and style.
  */
-export function getChatFontCssVars(rawId: unknown): {
+export function getChatFontCssVars(
+  rawId: unknown,
+  bold = false,
+  italic = false
+): {
   '--chat-font-family': string;
   '--chat-font-scale': string;
+  '--chat-font-weight': string;
+  '--chat-font-style': string;
 } {
   const activeFont = resolveChatFont(rawId);
   return {
     '--chat-font-family': activeFont.fontFamily,
     '--chat-font-scale': String(activeFont.opticalScale ?? 1),
+    '--chat-font-weight': bold ? '700' : '400',
+    '--chat-font-style': italic ? 'italic' : 'normal',
   };
 }
 

@@ -5,7 +5,7 @@ import { INITIAL_FIRST_ITEM_INDEX, INITIAL_HISTORY_BATCH_SIZE } from '../constan
 import { clearOverlayGuardHistoryEntry, getDeletedForMeIds, normalizeMessageId, setSessionToken } from '../utils';
 import { transferManager } from '../TransferManager';
 import { resetMessageWindow } from './chatWindowHelper';
-import { sanitizeChatFontId, type ChatFontId } from '../../shared/chatFonts';
+import { sanitizeChatFontBoolean, sanitizeChatFontId, type ChatFontId } from '../../shared/chatFonts';
 
 export interface WsMessageRouterContext {
   ws: React.MutableRefObject<WebSocket | null>;
@@ -53,6 +53,8 @@ export interface WsMessageRouterContext {
   setIsRoomJoined: React.Dispatch<React.SetStateAction<boolean>>;
   setIsConnected: React.Dispatch<React.SetStateAction<boolean>>;
   setChatFont?: React.Dispatch<React.SetStateAction<ChatFontId>>;
+  setChatFontBold?: React.Dispatch<React.SetStateAction<boolean>>;
+  setChatFontItalic?: React.Dispatch<React.SetStateAction<boolean>>;
   canonicalRoomIdRef?: React.MutableRefObject<string | null>;
   pendingOutgoingQueueRef: React.MutableRefObject<string[]>;
   reconnectTimerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
@@ -455,6 +457,12 @@ export function routeIncomingWsMessage(ctx: WsMessageRouterContext, eventData: s
       if (messageData.chatFont && ctx.setChatFont) {
         ctx.setChatFont(sanitizeChatFontId(messageData.chatFont));
       }
+      if (typeof messageData.chatFontBold === 'boolean' && ctx.setChatFontBold) {
+        ctx.setChatFontBold(sanitizeChatFontBoolean(messageData.chatFontBold));
+      }
+      if (typeof messageData.chatFontItalic === 'boolean' && ctx.setChatFontItalic) {
+        ctx.setChatFontItalic(sanitizeChatFontBoolean(messageData.chatFontItalic));
+      }
       if (messageData.sessionToken) {
         setSessionToken(messageData.sessionToken, ctx.roomId);
       }
@@ -481,6 +489,12 @@ export function routeIncomingWsMessage(ctx: WsMessageRouterContext, eventData: s
               (ctx.canonicalRoomIdRef?.current ? incomingRoom === ctx.canonicalRoomIdRef.current.toLowerCase() : false));
         if (matchesRoom) {
           ctx.setChatFont(sanitizeChatFontId(messageData.chatFont));
+          if (typeof messageData.chatFontBold === 'boolean' && ctx.setChatFontBold) {
+            ctx.setChatFontBold(sanitizeChatFontBoolean(messageData.chatFontBold));
+          }
+          if (typeof messageData.chatFontItalic === 'boolean' && ctx.setChatFontItalic) {
+            ctx.setChatFontItalic(sanitizeChatFontBoolean(messageData.chatFontItalic));
+          }
         }
       }
       return;

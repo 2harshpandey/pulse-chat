@@ -48,12 +48,18 @@ describe('AppearanceTab & chatFonts', () => {
     ensureChatFontLoaded('cursive');
     const links = document.head.querySelectorAll('#pulse-chat-font-cursive');
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toContain('Oleo+Script');
-    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.12');
+    expect(links[0].getAttribute('href')).toContain('Lobster+Two');
+    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.08');
+    expect(getChatFontCssVars('cursive')['--chat-font-weight']).toBe('400');
+    expect(getChatFontCssVars('cursive')['--chat-font-style']).toBe('normal');
+    expect(getChatFontCssVars('cursive', true, true)['--chat-font-weight']).toBe('700');
+    expect(getChatFontCssVars('cursive', true, true)['--chat-font-style']).toBe('italic');
   });
 
   it('applies room_font_updated for custom alias and case-mismatched URLs using canonicalRoomIdRef', () => {
     const setChatFont = vi.fn();
+    const setChatFontBold = vi.fn();
+    const setChatFontItalic = vi.fn();
     const canonicalRoomIdRef = { current: null as string | null };
     const ctx = {
       ws: { current: null },
@@ -61,6 +67,8 @@ describe('AppearanceTab & chatFonts', () => {
       isRoomJoinedRef: { current: false },
       setIsRoomJoined: vi.fn(),
       setChatFont,
+      setChatFontBold,
+      setChatFontItalic,
       canonicalRoomIdRef,
       pendingOutgoingQueueRef: { current: [] },
     } as unknown as WsMessageRouterContext;
@@ -68,37 +76,74 @@ describe('AppearanceTab & chatFonts', () => {
     // auth_success binds the canonical room ID from the server
     routeIncomingWsMessage(
       ctx,
-      JSON.stringify({ type: 'auth_success', roomId: 'canonical_abc123', chatFont: 'lora' })
+      JSON.stringify({
+        type: 'auth_success',
+        roomId: 'canonical_abc123',
+        chatFont: 'lora',
+        chatFontBold: true,
+        chatFontItalic: false,
+      })
     );
     expect(canonicalRoomIdRef.current).toBe('canonical_abc123');
     expect(setChatFont).toHaveBeenCalledWith('lora');
+    expect(setChatFontBold).toHaveBeenCalledWith(true);
+    expect(setChatFontItalic).toHaveBeenCalledWith(false);
 
     // Broadcast with canonical ID updates even though URL used alias
     routeIncomingWsMessage(
       ctx,
-      JSON.stringify({ type: 'room_font_updated', roomId: 'canonical_abc123', chatFont: 'cursive' })
+      JSON.stringify({
+        type: 'room_font_updated',
+        roomId: 'canonical_abc123',
+        chatFont: 'cursive',
+        chatFontBold: false,
+        chatFontItalic: true,
+      })
     );
     expect(setChatFont).toHaveBeenCalledWith('cursive');
+    expect(setChatFontBold).toHaveBeenCalledWith(false);
+    expect(setChatFontItalic).toHaveBeenCalledWith(true);
 
     // Cross-room spoofed broadcast must be ignored
     setChatFont.mockClear();
+    setChatFontBold.mockClear();
+    setChatFontItalic.mockClear();
     routeIncomingWsMessage(
       ctx,
-      JSON.stringify({ type: 'room_font_updated', roomId: 'other_room_xyz', chatFont: 'jetbrains-mono' })
+      JSON.stringify({
+        type: 'room_font_updated',
+        roomId: 'other_room_xyz',
+        chatFont: 'jetbrains-mono',
+        chatFontBold: true,
+        chatFontItalic: true,
+      })
     );
     expect(setChatFont).not.toHaveBeenCalled();
+    expect(setChatFontBold).not.toHaveBeenCalled();
+    expect(setChatFontItalic).not.toHaveBeenCalled();
   });
 
-  it('renders all 8 font options, updates live preview, and saves selected cursive font', async () => {
+  it('renders all 8 font options, toggles Bold & Italic switches, updates live preview, and saves', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ roomId: 'me', chatFont: 'default' }),
+        json: async () => ({
+          roomId: 'me',
+          chatFont: 'default',
+          chatFontBold: false,
+          chatFontItalic: false,
+        }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, roomId: 'me', chatFont: 'cursive' }),
+        json: async () => ({
+          success: true,
+          roomId: 'me',
+          chatFont: 'cursive',
+          chatFontBold: true,
+          chatFontItalic: true,
+        }),
       });
     global.fetch = fetchMock as any;
 
@@ -111,27 +156,38 @@ describe('AppearanceTab & chatFonts', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(CHAT_FONT_OPTIONS.length);
 
-    const cursiveCard = screen.getByRole('radio', { name: /Oleo Script/i });
+    const cursiveCard = screen.getByRole('radio', { name: /Lobster Two/i });
     await waitFor(() => {
       expect(cursiveCard).not.toBeDisabled();
     });
     fireEvent.click(cursiveCard);
 
+    const boldSwitch = screen.getByRole('switch', { name: /Bold text style/i });
+    const italicSwitch = screen.getByRole('switch', { name: /Italic text style/i });
+    fireEvent.click(boldSwitch);
+    fireEvent.click(italicSwitch);
+
+    expect(boldSwitch).toHaveAttribute('aria-checked', 'true');
+    expect(italicSwitch).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Unsaved change')).toBeInTheDocument();
-    expect(screen.getByText(/Live Preview · Oleo Script/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live Preview · Lobster Two · Bold \+ Italic/i)).toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: 'Save Font' });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Oleo Script');
+      expect(screen.getByRole('status')).toHaveTextContent('Lobster Two · Bold + Italic');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.example.com/api/admin/room-font',
       expect.objectContaining({
         method: 'PUT',
-        body: JSON.stringify({ chatFont: 'cursive' }),
+        body: JSON.stringify({
+          chatFont: 'cursive',
+          chatFontBold: true,
+          chatFontItalic: true,
+        }),
       })
     );
     expect(screen.getByRole('button', { name: 'Reset to Default' })).toBeInTheDocument();

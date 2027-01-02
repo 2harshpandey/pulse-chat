@@ -13,7 +13,13 @@ const TempLink = require('../../models/tempLink');
 const { batchDeleteCloudinaryAssets, extractMediaRecordsFromEvents } = require('../../security');
 const { deleteRoomState, getRoomState } = require('../../state');
 const { adminLimiter, adminAuth, extractIp } = require('../../middleware');
-const { ALLOWED_CHAT_FONTS, validateChatFontId, sanitizeChatFontId } = require('../../fonts');
+const {
+  ALLOWED_CHAT_FONTS,
+  validateChatFontId,
+  sanitizeChatFontId,
+  validateChatFontBoolean,
+  sanitizeChatFontBoolean,
+} = require('../../fonts');
 
 const cleanupRoomMediaAssets = async (roomIdentifiers) => {
   try {
@@ -157,14 +163,20 @@ module.exports = (wss, broadcasts) => {
   router.get('/api/admin/room-font', adminLimiter, adminAuth, async (req, res) => {
     try {
       const roomId = req.roomId;
-      const doc = await ChatState.findOne({ roomId }).select('chatFont').lean();
-      const chatFont = sanitizeChatFontId(doc?.chatFont ?? getRoomState(roomId).chatFont);
+      const doc = await ChatState.findOne({ roomId }).select('chatFont chatFontBold chatFontItalic').lean();
       const roomState = getRoomState(roomId);
+      const chatFont = sanitizeChatFontId(doc?.chatFont ?? roomState.chatFont);
+      const chatFontBold = sanitizeChatFontBoolean(doc?.chatFontBold ?? roomState.chatFontBold);
+      const chatFontItalic = sanitizeChatFontBoolean(doc?.chatFontItalic ?? roomState.chatFontItalic);
       roomState.chatFont = chatFont;
+      roomState.chatFontBold = chatFontBold;
+      roomState.chatFontItalic = chatFontItalic;
       roomState.chatFontLoaded = true;
       res.json({
         roomId,
         chatFont,
+        chatFontBold,
+        chatFontItalic,
         allowedFonts: ALLOWED_CHAT_FONTS,
       });
     } catch (error) {
@@ -183,17 +195,58 @@ module.exports = (wss, broadcasts) => {
       }
 
       const roomState = getRoomState(roomId);
+      let nextBold = sanitizeChatFontBoolean(roomState.chatFontBold);
+      let nextItalic = sanitizeChatFontBoolean(roomState.chatFontItalic);
+
+      if (body.chatFontBold !== undefined) {
+        const parsedBold = validateChatFontBoolean(body.chatFontBold);
+        if (parsedBold === null) {
+          return res.status(400).json({ error: 'Invalid bold font option.' });
+        }
+        nextBold = parsedBold;
+      }
+
+      if (body.chatFontItalic !== undefined) {
+        const parsedItalic = validateChatFontBoolean(body.chatFontItalic);
+        if (parsedItalic === null) {
+          return res.status(400).json({ error: 'Invalid italic font option.' });
+        }
+        nextItalic = parsedItalic;
+      }
+
+      const updateFields = {
+        roomId: String(roomId),
+        chatFont: validFont,
+      };
+      if (body.chatFontBold !== undefined) updateFields.chatFontBold = nextBold;
+      if (body.chatFontItalic !== undefined) updateFields.chatFontItalic = nextItalic;
+
       const prevDoc = await ChatState.findOneAndUpdate(
         { roomId: String(roomId) },
-        { $set: { roomId: String(roomId), chatFont: validFont } },
-        { upsert: true, new: false }
+        { $set: updateFields },
+        { upsert: true, returnDocument: 'before' }
       ).lean();
 
       const previousFont = sanitizeChatFontId(prevDoc?.chatFont ?? roomState.chatFont);
+      const previousBold = sanitizeChatFontBoolean(prevDoc?.chatFontBold ?? roomState.chatFontBold);
+      const previousItalic = sanitizeChatFontBoolean(prevDoc?.chatFontItalic ?? roomState.chatFontItalic);
+
+      // Preserve existing DB bold/italic flags when caller omitted them on a cold room state
+      if (body.chatFontBold === undefined) nextBold = previousBold;
+      if (body.chatFontItalic === undefined) nextItalic = previousItalic;
+
       roomState.chatFont = validFont;
+      roomState.chatFontBold = nextBold;
+      roomState.chatFontItalic = nextItalic;
       roomState.chatFontLoaded = true;
 
-      const payload = JSON.stringify({ type: 'room_font_updated', chatFont: validFont, roomId });
+      const payload = JSON.stringify({
+        type: 'room_font_updated',
+        chatFont: validFont,
+        chatFontBold: nextBold,
+        chatFontItalic: nextItalic,
+        roomId,
+      });
       if (wss && wss.clients) {
         wss.clients.forEach((client) => {
           if (client.readyState === 1 && !client.isAdmin && client.roomId === roomId) {
@@ -204,22 +257,41 @@ module.exports = (wss, broadcasts) => {
         });
       }
 
-      if (previousFont !== validFont) {
+      const didChange =
+        previousFont !== validFont ||
+        previousBold !== nextBold ||
+        previousItalic !== nextItalic;
+
+      if (didChange) {
+        const formatStyle = (b, i) => {
+          const parts = [];
+          if (b) parts.push('bold');
+          if (i) parts.push('italic');
+          return parts.length ? ` (${parts.join('+')})` : '';
+        };
         const logActor = req.isSuperAdmin ? 'Super Admin' : 'Admin';
         // Never reveal Super Admin identity in a public/custom room's own Live Activity feed
         const activityActor = (roomId === 'me' || roomId === 'global') ? logActor : 'Admin';
-        logger.info(`${logActor} changed chat font for room '${roomId}' from '${previousFont}' to '${validFont}'.`);
+        const fromDesc = `${previousFont}${formatStyle(previousBold, previousItalic)}`;
+        const toDesc = `${validFont}${formatStyle(nextBold, nextItalic)}`;
+        logger.info(`${logActor} changed chat font for room '${roomId}' from '${fromDesc}' to '${toDesc}'.`);
 
         if (typeof broadcastToAdmins === 'function') {
           broadcastToAdmins(
             roomId,
             'activity',
-            `${activityActor} changed chat font from '${previousFont}' to '${validFont}'.`
+            `${activityActor} changed chat font from '${fromDesc}' to '${toDesc}'.`
           );
         }
       }
 
-      res.json({ success: true, roomId, chatFont: validFont });
+      res.json({
+        success: true,
+        roomId,
+        chatFont: validFont,
+        chatFontBold: nextBold,
+        chatFontItalic: nextItalic,
+      });
     } catch (error) {
       logger.error('Failed to update room chat font:', error);
       res.status(500).json({ error: 'Failed to update room font.' });

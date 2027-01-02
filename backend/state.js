@@ -21,6 +21,8 @@ class RoomState {
     this.pinnedMessagesLoaded = false;  // Boolean
     this.frontendHiddenBefore = null;   // Date | null
     this.chatFont = DEFAULT_CHAT_FONT;  // Allowlisted font ID
+    this.chatFontBold = false;          // Boolean bold toggle
+    this.chatFontItalic = false;        // Boolean italic toggle
     this.chatFontLoaded = false;        // True once hydrated from DB or explicitly set
   }
 }

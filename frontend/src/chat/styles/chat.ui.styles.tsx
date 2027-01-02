@@ -17,6 +17,8 @@ export const MessageText = styled.p`
   margin: 0;
   font-family: var(--chat-font-family, inherit);
   font-size: calc(0.92rem * var(--chat-font-scale, 1));
+  font-weight: var(--chat-font-weight, 400);
+  font-style: var(--chat-font-style, normal);
   line-height: 1.48;
   .emoji-standalone {
     display: inline-block;

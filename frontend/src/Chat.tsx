@@ -409,7 +409,15 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         onCloseReactionsPopup={() => c.reactions.setReactionsPopup(null)}
       />
 
-      <AppContainer style={getChatFontCssVars(c.socket.chatFont) as React.CSSProperties}>
+      <AppContainer
+        style={
+          getChatFontCssVars(
+            c.socket.chatFont,
+            c.socket.chatFontBold,
+            c.socket.chatFontItalic
+          ) as React.CSSProperties
+        }
+      >
         <ChatHeader
           isConnected={c.socket.isConnected}
           isBrowserOnline={c.isBrowserOnline}

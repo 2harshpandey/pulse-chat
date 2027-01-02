@@ -144,6 +144,9 @@ const Admin = () => {
         <TabButton active={admin.activeTab === 'preview'} onClick={() => admin.setActiveTab('preview')}>
           Chat Preview
         </TabButton>
+        <TabButton active={admin.activeTab === 'appearance'} onClick={() => admin.setActiveTab('appearance')}>
+          Appearance
+        </TabButton>
         <TabButton active={admin.activeTab === 'users'} onClick={() => admin.setActiveTab('users')}>
           Users
         </TabButton>
@@ -158,9 +161,6 @@ const Admin = () => {
         </TabButton>
         <TabButton active={admin.activeTab === 'activity'} onClick={() => admin.setActiveTab('activity')}>
           Live Activity
-        </TabButton>
-        <TabButton active={admin.activeTab === 'appearance'} onClick={() => admin.setActiveTab('appearance')}>
-          Appearance
         </TabButton>
         {(admin.roomId === 'me' || admin.roomId === 'global') && (
           <>

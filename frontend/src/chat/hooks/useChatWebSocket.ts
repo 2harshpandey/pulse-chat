@@ -115,10 +115,14 @@ export function useChatWebSocket({
   const pendingOutgoingQueueRef = useRef<string[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<UserProfile[]>([]);
   const [chatFont, setChatFont] = useState<ChatFontId>(DEFAULT_CHAT_FONT_ID);
+  const [chatFontBold, setChatFontBold] = useState(false);
+  const [chatFontItalic, setChatFontItalic] = useState(false);
   const canonicalRoomIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setChatFont(DEFAULT_CHAT_FONT_ID);
+    setChatFontBold(false);
+    setChatFontItalic(false);
     canonicalRoomIdRef.current = null;
   }, [roomId]);
 
@@ -453,6 +457,8 @@ export function useChatWebSocket({
             setIsRoomJoined,
             setIsConnected,
             setChatFont,
+            setChatFontBold,
+            setChatFontItalic,
             canonicalRoomIdRef,
             pendingOutgoingQueueRef,
             reconnectTimerRef,
@@ -605,6 +611,8 @@ export function useChatWebSocket({
     safeSend,
     onlineUsers,
     chatFont,
+    chatFontBold,
+    chatFontItalic,
     lastPingAtRef,
     setPresenceActivity,
     handleTyping,

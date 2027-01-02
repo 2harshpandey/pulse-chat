@@ -805,10 +805,11 @@ const sharedInputTextMetrics = css`
   border-radius: 0.75rem;
   font-family: var(--chat-font-family, inherit);
   font-size: calc(1rem * var(--chat-font-scale, 1));
+  font-style: var(--chat-font-style, normal);
   line-height: 1.5;
   letter-spacing: inherit;
   word-spacing: inherit;
-  font-weight: inherit;
+  font-weight: var(--chat-font-weight, inherit);
   font-kerning: inherit;
   font-variant-ligatures: inherit;
   tab-size: 4;

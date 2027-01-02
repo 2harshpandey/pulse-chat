@@ -3,7 +3,14 @@ import styled, { keyframes } from 'styled-components';
 import type { AdminController } from '../../hooks';
 import { MessagesList } from '../../../chat/components/MessagesList';
 import { getMessageElementId, sanitizeMediaUrl } from '../../../chat/utils';
-import { DEFAULT_CHAT_FONT_ID, ensureChatFontLoaded, getChatFontCssVars, sanitizeChatFontId, type ChatFontId } from '../../../shared/chatFonts';
+import {
+  DEFAULT_CHAT_FONT_ID,
+  ensureChatFontLoaded,
+  getChatFontCssVars,
+  sanitizeChatFontBoolean,
+  sanitizeChatFontId,
+  type ChatFontId,
+} from '../../../shared/chatFonts';
 import type { Message } from '../../../chat/types';
 import {
   MessagesHeaderRow,
@@ -258,6 +265,8 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [pinnedMessages, setPinnedMessages] = useState<Array<{ id: string }>>([]);
   const [chatFont, setChatFont] = useState<ChatFontId>(DEFAULT_CHAT_FONT_ID);
+  const [chatFontBold, setChatFontBold] = useState(false);
+  const [chatFontItalic, setChatFontItalic] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [oldestCursor, setOldestCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -366,6 +375,12 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
           setChatFont(safeFont);
           ensureChatFontLoaded(safeFont);
         }
+        if (typeof data?.chatFontBold === 'boolean') {
+          setChatFontBold(sanitizeChatFontBoolean(data.chatFontBold));
+        }
+        if (typeof data?.chatFontItalic === 'boolean') {
+          setChatFontItalic(sanitizeChatFontBoolean(data.chatFontItalic));
+        }
 
         if (mode === 'older') {
           setMessages((prev) => {
@@ -413,6 +428,8 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
     setMessages([]);
     setPinnedMessages([]);
     setChatFont(DEFAULT_CHAT_FONT_ID);
+    setChatFontBold(false);
+    setChatFontItalic(false);
     setHasMore(false);
     setOldestCursor(null);
     setLightboxUrl(null);
@@ -534,7 +551,7 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
 
       <PreviewViewport
         data-testid="admin-chat-preview"
-        style={getChatFontCssVars(chatFont) as CSSProperties}
+        style={getChatFontCssVars(chatFont, chatFontBold, chatFontItalic) as CSSProperties}
       >
         <PreviewScrollArea ref={scrollAreaRef}>
           {isLoading ? (

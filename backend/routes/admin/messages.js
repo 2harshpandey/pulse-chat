@@ -11,7 +11,7 @@ const { adminLimiter, adminAuth, extractIp, toClientMessage, toPublicClientMessa
 const { unpinIfPinned } = require('../../websocket/pinnedManager');
 const { batchDeleteCloudinaryAssets, extractMediaRecordsFromEvents } = require('../../security');
 const { markRepliesAsDeleted } = require('../../roomAccess');
-const { sanitizeChatFontId } = require('../../fonts');
+const { sanitizeChatFontId, sanitizeChatFontBoolean } = require('../../fonts');
 const {
   AUDIO_EXT_RE,
   AUDIO_URL_OR_EXT_RE,
@@ -119,8 +119,10 @@ module.exports = (wss, broadcasts) => {
       const roomState = getRoomState(roomId);
       if (!roomState.chatFontLoaded && mongoose.connection.readyState === 1) {
         try {
-          const fontDoc = await ChatState.findOne({ roomId }).select('chatFont').lean();
+          const fontDoc = await ChatState.findOne({ roomId }).select('chatFont chatFontBold chatFontItalic').lean();
           roomState.chatFont = sanitizeChatFontId(fontDoc?.chatFont ?? roomState.chatFont);
+          roomState.chatFontBold = sanitizeChatFontBoolean(fontDoc?.chatFontBold ?? roomState.chatFontBold);
+          roomState.chatFontItalic = sanitizeChatFontBoolean(fontDoc?.chatFontItalic ?? roomState.chatFontItalic);
           roomState.chatFontLoaded = true;
         } catch (fontErr) {
           logger.warn('Failed to hydrate chatFont for chat-preview:', fontErr?.message);
@@ -143,6 +145,8 @@ module.exports = (wss, broadcasts) => {
         oldestCursor,
         pinnedMessages,
         chatFont: sanitizeChatFontId(roomState?.chatFont),
+        chatFontBold: sanitizeChatFontBoolean(roomState?.chatFontBold),
+        chatFontItalic: sanitizeChatFontBoolean(roomState?.chatFontItalic),
       });
     } catch (err) {
       logger.error('Failed to load admin chat preview:', err);

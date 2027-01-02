@@ -86,7 +86,11 @@ describe('Per-room Chat Font API & Security', () => {
       Object.defineProperty(mongoose.connection, 'readyState', origReadyState);
     }
     getRoomState('me').chatFont = DEFAULT_CHAT_FONT;
+    getRoomState('me').chatFontBold = false;
+    getRoomState('me').chatFontItalic = false;
     getRoomState('quietmeadow4821').chatFont = DEFAULT_CHAT_FONT;
+    getRoomState('quietmeadow4821').chatFontBold = false;
+    getRoomState('quietmeadow4821').chatFontItalic = false;
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -123,6 +127,8 @@ describe('Per-room Chat Font API & Security', () => {
       { chatFont: 'cursive; color: red' },
       { chatFont: ['cursive'] },
       { chatFont: 42 },
+      { chatFont: 'default', chatFontBold: 'true' },
+      { chatFont: 'default', chatFontItalic: 1 },
       {},
     ];
 
@@ -140,13 +146,18 @@ describe('Per-room Chat Font API & Security', () => {
     }
   });
 
-  it('updates /me font via super admin, persists to ChatState, logs activity only (not audit logs), and broadcasts strictly to that room', async () => {
+  it('updates /me font with bold and italic flags via super admin, logs activity only, and broadcasts strictly to that room', async () => {
     let savedDoc = null;
     let auditCreated = false;
     ChatState.findOneAndUpdate = (filter, update) => {
       savedDoc = { filter, update };
       return {
-        lean: async () => ({ roomId: filter.roomId, chatFont: 'default' }),
+        lean: async () => ({
+          roomId: filter.roomId,
+          chatFont: 'default',
+          chatFontBold: false,
+          chatFontItalic: false,
+        }),
       };
     };
     AuditLog.create = async () => {
@@ -161,7 +172,12 @@ describe('Per-room Chat Font API & Security', () => {
         'x-room-id': 'me',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ chatFont: 'cursive', roomId: 'other-room' }),
+      body: JSON.stringify({
+        chatFont: 'cursive',
+        chatFontBold: true,
+        chatFontItalic: true,
+        roomId: 'other-room',
+      }),
     });
 
     assert.strictEqual(res.status, 200);
@@ -169,16 +185,31 @@ describe('Per-room Chat Font API & Security', () => {
     assert.strictEqual(body.success, true);
     assert.strictEqual(body.roomId, 'me');
     assert.strictEqual(body.chatFont, 'cursive');
+    assert.strictEqual(body.chatFontBold, true);
+    assert.strictEqual(body.chatFontItalic, true);
 
     // Never trusts client-supplied roomId in body (no IDOR)
     assert.strictEqual(savedDoc.filter.roomId, 'me');
     assert.strictEqual(savedDoc.update.$set.chatFont, 'cursive');
+    assert.strictEqual(savedDoc.update.$set.chatFontBold, true);
+    assert.strictEqual(savedDoc.update.$set.chatFontItalic, true);
     assert.strictEqual(getRoomState('me').chatFont, 'cursive');
+    assert.strictEqual(getRoomState('me').chatFontBold, true);
+    assert.strictEqual(getRoomState('me').chatFontItalic, true);
     assert.strictEqual(getRoomState('other-room').chatFont, DEFAULT_CHAT_FONT);
 
     // Broadcast font update strictly to non-admin clients in 'me'
     assert.deepStrictEqual(sentToClients, [
-      { room: 'me', data: { type: 'room_font_updated', chatFont: 'cursive', roomId: 'me' } },
+      {
+        room: 'me',
+        data: {
+          type: 'room_font_updated',
+          chatFont: 'cursive',
+          chatFontBold: true,
+          chatFontItalic: true,
+          roomId: 'me',
+        },
+      },
     ]);
 
     // Emits Live Activity ONLY (never writes cosmetic font change to security Audit Logs)
@@ -187,7 +218,7 @@ describe('Per-room Chat Font API & Security', () => {
       adminBroadcasts.map((b) => ({ roomId: b.roomId, type: b.type })),
       [{ roomId: 'me', type: 'activity' }]
     );
-    assert.ok(adminBroadcasts[0].data.includes('cursive'));
+    assert.ok(adminBroadcasts[0].data.includes('bold+italic'));
   });
 
   it('masks Super Admin identity in custom room Live Activity when updating a custom room font', async () => {
