@@ -1,6 +1,19 @@
 # Netlify configuration
 # Serves static files directly, with SPA fallback for dynamic routes.
 
+# Domain migration: permanently redirect expiring pulsechat.tech traffic to getpulsechat.netlify.app
+[[redirects]]
+  from   = "https://pulsechat.tech/*"
+  to     = "https://getpulsechat.netlify.app/:splat"
+  status = 301
+  force  = true
+
+[[redirects]]
+  from   = "https://www.pulsechat.tech/*"
+  to     = "https://getpulsechat.netlify.app/:splat"
+  status = 301
+  force  = true
+
 # Never rewrite missing hashed asset chunks to /app.html (causes strict MIME module errors on stale clients)
 [[redirects]]
   from   = "/assets/*"

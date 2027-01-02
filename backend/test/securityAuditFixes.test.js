@@ -1431,6 +1431,8 @@ describe('Security Audit Regression Tests', () => {
       const { isOriginAllowed } = require('../security');
 
       // Built-in production domains
+      assert.strictEqual(isOriginAllowed('https://getpulsechat.netlify.app'), true);
+      assert.strictEqual(isOriginAllowed('https://getpulsechat.netlify.app/'), true);
       assert.strictEqual(isOriginAllowed('https://pulsechat.tech'), true);
       assert.strictEqual(isOriginAllowed('https://www.pulsechat.tech'), true);
       assert.strictEqual(isOriginAllowed('https://pulsechat.tech/'), true);
@@ -1445,6 +1447,7 @@ describe('Security Audit Regression Tests', () => {
 
       // Strictly blocks unauthorized public third-party origins
       assert.strictEqual(isOriginAllowed('https://evil.attacker.com'), false);
+      assert.strictEqual(isOriginAllowed('https://fake-getpulsechat.netlify.app'), false);
       assert.strictEqual(isOriginAllowed('https://fake-pulsechat.tech'), false);
       assert.strictEqual(isOriginAllowed('https://malicious-site.org:8080'), false);
       assert.strictEqual(isOriginAllowed('not-a-valid-url'), false);

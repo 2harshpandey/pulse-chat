@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { developerData } from './developerData';
 import { HOME_PAGE_TITLE } from './pageTitle';
 
-export const SITE_URL = 'https://pulsechat.tech';
+// Primary canonical origin (switch back to 'https://pulsechat.tech' when reclaiming it)
+export const SITE_URL = 'https://getpulsechat.netlify.app';
 export const BRAND_NAME = 'PulseChat';
 export const REPO_URL = 'https://github.com/2harshpandey/pulse-chat';
 export const AUTHOR_GITHUB_URL = 'https://github.com/2harshpandey';
@@ -34,9 +35,9 @@ export const HOME_FAQS: FaqEntry[] = [
       'PulseChat includes native WebSocket real-time messaging, voice notes with interactive 36-bar acoustic waveforms, mosaic photo and video albums with ZIP batch downloads, document sharing, GIF search, link previews, emoji reactions, and threaded replies.',
   },
   {
-    question: 'How is PulseChat at pulsechat.tech distinct from other apps?',
+    question: 'How is PulseChat at getpulsechat.netlify.app distinct from other apps?',
     answer:
-      'PulseChat (pulsechat.tech) is an open-source React, TypeScript, and Node.js WebSocket Progressive Web App built by Harsh Pandey, combining multi-room isolation, a side-panel media gallery, and defense-in-depth security in the browser.',
+      'PulseChat (getpulsechat.netlify.app) is an open-source React, TypeScript, and Node.js WebSocket Progressive Web App built by Harsh Pandey, combining multi-room isolation, a side-panel media gallery, and defense-in-depth security in the browser.',
   },
   {
     question: 'Can I install PulseChat on mobile or desktop?',

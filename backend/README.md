@@ -82,7 +82,7 @@ Configure these in `backend/.env`. Never commit the actual `.env` file to versio
 | `SESSION_SECRET` | Optional | Custom session signing key (auto-derived from `ADMIN_SECRET` if omitted) |
 | `PORT` | Optional | HTTP & WebSocket server port (defaults to `8080`) |
 | `NODE_ENV` | Optional | Runtime environment mode (`development` locally, `production` on cloud hosts) |
-| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
+| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://getpulsechat.netlify.app`, `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
 | `CLOUDINARY_CLOUD_NAME` | Optional | Cloudinary cloud name for media storage |
 | `CLOUDINARY_API_KEY` | Optional | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Optional | Cloudinary API secret |

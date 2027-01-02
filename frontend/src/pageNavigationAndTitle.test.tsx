@@ -261,12 +261,12 @@ describe('Page Titles & Consistent Brand Logo Home Navigation', () => {
   it('includes complete 1200x630 Open Graph and Twitter summary_large_image tags backed by public/og-image.png', () => {
     const htmlPath = path.resolve(process.cwd(), 'index.html');
     const html = fs.readFileSync(htmlPath, 'utf8');
-    expect(html).toContain('<meta property="og:image" content="https://pulsechat.tech/og-image.png" />');
+    expect(html).toContain('<meta property="og:image" content="https://getpulsechat.netlify.app/og-image.png" />');
     expect(html).toContain('<meta property="og:image:type" content="image/png" />');
     expect(html).toContain('<meta property="og:image:width" content="1200" />');
     expect(html).toContain('<meta property="og:image:height" content="630" />');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
-    expect(html).toContain('<meta name="twitter:image" content="https://pulsechat.tech/og-image.png" />');
+    expect(html).toContain('<meta name="twitter:image" content="https://getpulsechat.netlify.app/og-image.png" />');
 
     const ogImgPath = path.resolve(process.cwd(), 'public', 'og-image.png');
     const buf = fs.readFileSync(ogImgPath);
@@ -282,9 +282,9 @@ describe('Page Titles & Consistent Brand Logo Home Navigation', () => {
     const rooms = getPublicSeoConfig('rooms');
     const about = getPublicSeoConfig('about');
 
-    expect(home.canonicalUrl).toBe('https://pulsechat.tech/');
-    expect(rooms.canonicalUrl).toBe('https://pulsechat.tech/room');
-    expect(about.canonicalUrl).toBe('https://pulsechat.tech/about-developer');
+    expect(home.canonicalUrl).toBe('https://getpulsechat.netlify.app/');
+    expect(rooms.canonicalUrl).toBe('https://getpulsechat.netlify.app/room');
+    expect(about.canonicalUrl).toBe('https://getpulsechat.netlify.app/about-developer');
     expect(home.robots).toBe(INDEX_ROBOTS);
     expect(rooms.robots).toBe(INDEX_ROBOTS);
     expect(about.robots).toBe(INDEX_ROBOTS);
@@ -309,12 +309,12 @@ describe('Page Titles & Consistent Brand Logo Home Navigation', () => {
     }
 
     const sitemap = fs.readFileSync(path.resolve(process.cwd(), 'public', 'sitemap.xml'), 'utf8');
-    expect(sitemap).toContain('<loc>https://pulsechat.tech/</loc>');
-    expect(sitemap).toContain('<loc>https://pulsechat.tech/room</loc>');
-    expect(sitemap).toContain('<loc>https://pulsechat.tech/about-developer</loc>');
+    expect(sitemap).toContain('<loc>https://getpulsechat.netlify.app/</loc>');
+    expect(sitemap).toContain('<loc>https://getpulsechat.netlify.app/room</loc>');
+    expect(sitemap).toContain('<loc>https://getpulsechat.netlify.app/about-developer</loc>');
 
     const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public', 'robots.txt'), 'utf8');
-    expect(robotsTxt).toContain('Sitemap: https://pulsechat.tech/sitemap.xml');
+    expect(robotsTxt).toContain('Sitemap: https://getpulsechat.netlify.app/sitemap.xml');
     expect(robotsTxt).toContain('Disallow: /admin');
     expect(robotsTxt).toContain('Disallow: /me');
   });

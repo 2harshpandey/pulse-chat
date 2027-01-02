@@ -12,6 +12,7 @@ import { GlobalStyle } from './chat/ChatStyledComponents';
 import { NotFoundPage, ForbiddenPage, ServerErrorPage, TimeoutPage, RateLimitPage, MaintenancePage } from './ErrorPages';
 import { savePWALocation, getSavedPWALocation, clearSavedPWALocation, isRunningAsPWA } from './pwaLocation';
 import { BASE_APP_TITLE, formatPageTitle } from './pageTitle';
+import DomainMigrationBanner from './DomainMigrationBanner';
 
 const GlobalHomeButton = styled.button`
   position: absolute;
@@ -271,6 +272,7 @@ function AppRoutes() {
 
   return (
     <RouteErrorBoundary key={location.pathname}>
+      <DomainMigrationBanner pathname={location.pathname} />
       {location.pathname !== '/' && location.pathname !== '/room' && !location.pathname.startsWith('/room/') && location.pathname !== '/me' && !location.pathname.startsWith('/join/') && !location.pathname.startsWith('/admin') && (
         <GlobalHomeButton onClick={() => navigate('/')} aria-label="Go to Home" title="Go to Home">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

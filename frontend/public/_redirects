@@ -1,2 +1,4 @@
-/assets/*  /assets/:splat  404
-/*         /app.html       200
+https://pulsechat.tech/*      https://getpulsechat.netlify.app/:splat  301!
+https://www.pulsechat.tech/*  https://getpulsechat.netlify.app/:splat  301!
+/assets/*                     /assets/:splat                           404
+/*                            /app.html                                200

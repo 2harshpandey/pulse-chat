@@ -7,4 +7,4 @@ Disallow: /me
 Disallow: /join/
 Disallow: /error/
 
-Sitemap: https://pulsechat.tech/sitemap.xml
+Sitemap: https://getpulsechat.netlify.app/sitemap.xml

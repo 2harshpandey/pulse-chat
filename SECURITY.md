@@ -50,7 +50,7 @@ When a security report is received:
 1. **Acknowledgment:** We will acknowledge receipt of your report within **48 hours**.
 2. **Assessment:** We will investigate and confirm the validity, severity, and scope of the vulnerability within **5 business days**.
 3. **Remediation:** We will develop, test, and deploy a security fix across the repository and live environments.
-4. **Coordinated Disclosure:** Once the fix is published and verified on production ([pulsechat.tech](https://pulsechat.tech)), a public advisory will be published crediting the reporter (unless anonymity is requested).
+4. **Coordinated Disclosure:** Once the fix is published and verified on production ([getpulsechat.netlify.app](https://getpulsechat.netlify.app)), a public advisory will be published crediting the reporter (unless anonymity is requested).
 
 ---
 

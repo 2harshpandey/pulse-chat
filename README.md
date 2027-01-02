@@ -3,12 +3,12 @@
 > **A modern, production-grade real-time messaging application engineered for fast conversations, dynamic multi-room routing, rich media exchange, side panel media galleries, voice messaging, and responsive light/dark themes.**
 
 <p align="center">
-  <a href="https://pulsechat.tech">
+  <a href="https://getpulsechat.netlify.app">
     <img src="frontend/public/og-image.png" alt="PulseChat - Connect without limits. Chat reimagined." width="100%" />
   </a>
 </p>
 
-[![Live Site](https://img.shields.io/badge/Live-pulsechat.tech-2563eb?style=for-the-badge)](https://pulsechat.tech)
+[![Live Site](https://img.shields.io/badge/Live-getpulsechat.netlify.app-2563eb?style=for-the-badge)](https://getpulsechat.netlify.app)
 [![Version](https://img.shields.io/badge/Version-v3.1.0-10b981?style=for-the-badge)](#overview)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript%20%2B%20Vite-61dafb?style=for-the-badge)](#technology-stack)
@@ -52,8 +52,8 @@
 
 ## Live Application
 
-- **Production App:** [https://pulsechat.tech](https://pulsechat.tech)
-- **About the Developer:** [https://pulsechat.tech/about-developer](https://pulsechat.tech/about-developer)
+- **Production App:** [https://getpulsechat.netlify.app](https://getpulsechat.netlify.app)
+- **About the Developer:** [https://getpulsechat.netlify.app/about-developer](https://getpulsechat.netlify.app/about-developer)
 - **GitHub Repository:** [https://github.com/2harshpandey/pulse-chat](https://github.com/2harshpandey/pulse-chat)
 
 ---
@@ -219,7 +219,7 @@ npm run dev
 | `SESSION_SECRET` | Optional | Custom session signing key for HMAC tokens (auto-derived from `ADMIN_SECRET` if omitted) |
 | `PORT` | Optional | HTTP and WebSocket server port (defaults to `8080`) |
 | `NODE_ENV` | Optional | Runtime environment mode (`development` locally, `production` on cloud hosts) |
-| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
+| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS allowed origins (defaults to `https://getpulsechat.netlify.app`, `https://pulsechat.tech`, `https://www.pulsechat.tech`, and local/LAN dev servers in non-production) |
 | `CLOUDINARY_CLOUD_NAME` | **Yes** | Cloudinary cloud name for media hosting |
 | `CLOUDINARY_API_KEY` | **Yes** | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | **Yes** | Cloudinary API secret |

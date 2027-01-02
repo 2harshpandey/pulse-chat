@@ -579,6 +579,7 @@ const batchDeleteCloudinaryAssets = async (messagesWithMedia) => {
 };
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://getpulsechat.netlify.app',
   'https://pulsechat.tech',
   'https://www.pulsechat.tech',
 ];
