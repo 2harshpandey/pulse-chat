@@ -89,13 +89,13 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
   },
   {
     id: 'cursive',
-    label: 'Dancing Script',
+    label: 'Oleo Script',
     category: 'Cursive',
-    tagline: 'Flowing, slanted modern cursive',
+    tagline: 'Crisp, computer-drawn slanted cursive',
     specimen: 'Aa',
-    fontFamily: `'Dancing Script', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
-    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&display=swap',
-    opticalScale: 1.18,
+    fontFamily: `'Oleo Script', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
+    googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Oleo+Script:wght@400;700&display=swap',
+    opticalScale: 1.12,
   },
 ]);
 

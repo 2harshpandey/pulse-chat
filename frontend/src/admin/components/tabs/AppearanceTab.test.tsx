@@ -48,8 +48,8 @@ describe('AppearanceTab & chatFonts', () => {
     ensureChatFontLoaded('cursive');
     const links = document.head.querySelectorAll('#pulse-chat-font-cursive');
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toContain('Dancing+Script');
-    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.18');
+    expect(links[0].getAttribute('href')).toContain('Oleo+Script');
+    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.12');
   });
 
   it('applies room_font_updated for custom alias and case-mismatched URLs using canonicalRoomIdRef', () => {
@@ -111,20 +111,20 @@ describe('AppearanceTab & chatFonts', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(CHAT_FONT_OPTIONS.length);
 
-    const cursiveCard = screen.getByRole('radio', { name: /Dancing Script/i });
+    const cursiveCard = screen.getByRole('radio', { name: /Oleo Script/i });
     await waitFor(() => {
       expect(cursiveCard).not.toBeDisabled();
     });
     fireEvent.click(cursiveCard);
 
     expect(screen.getByText('Unsaved change')).toBeInTheDocument();
-    expect(screen.getByText(/Live Preview · Dancing Script/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live Preview · Oleo Script/i)).toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: 'Save Font' });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Dancing Script');
+      expect(screen.getByRole('status')).toHaveTextContent('Oleo Script');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
