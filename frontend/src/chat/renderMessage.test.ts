@@ -275,6 +275,13 @@ describe('Emoji sequence parsing and wrapEmojis', () => {
     expect(noTrailing.textContent).toBe('check pulsechat.tech');
     expect(noTrailing.textContent?.includes('\u200B')).toBe(false);
     cleanup();
+
+    // Preserves non-breaking spaces (\u00A0) so wrapping matches <textarea> identically
+    const { container: nbsp } = render(
+      React.createElement('div', null, renderInputOverlayText('foo\u00A0bar pulsechat.tech'))
+    );
+    expect(nbsp.textContent).toBe('foo\u00A0bar pulsechat.tech');
+    cleanup();
   });
 });
 

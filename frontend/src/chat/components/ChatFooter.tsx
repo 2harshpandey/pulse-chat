@@ -3,7 +3,7 @@ import type { EmojiClickData } from 'emoji-picker-react';
 import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { Message, Gif } from '../types';
 import { MAX_MESSAGE_LENGTH } from '../constants';
-import { sanitizeMediaUrl, preserveKeyboardFocus, normalizeOverlayText, isNonTouchDevice } from '../utils';
+import { sanitizeMediaUrl, preserveKeyboardFocus, isNonTouchDevice } from '../utils';
 import { detectFirstUrl, renderInputOverlayText } from '../utils/urlLinkUtils';
 import { FilmIcon, FileIcon } from '../TypingIndicator';
 import {
@@ -148,7 +148,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
   onFileChange,
   onAddFilesChange,
   onNotifyNativeFilePickerOpen,
-  normalizedOverlayMessage,
+  normalizedOverlayMessage: _normalizedOverlayMessage,
   inputOverlayRef,
   messageInputRef,
   inputMessage,
@@ -177,13 +177,9 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
     getInputSnapshot,
     getInputSnapshot
   );
-  const activeNormalizedOverlayMessage = React.useMemo(
-    () => (subscribeInputMessage ? normalizeOverlayText(activeInputMessage) : normalizedOverlayMessage),
-    [subscribeInputMessage, activeInputMessage, normalizedOverlayMessage]
-  );
   const hasComposerUrl = React.useMemo(
-    () => Boolean(detectFirstUrl(activeNormalizedOverlayMessage)),
-    [activeNormalizedOverlayMessage]
+    () => Boolean(detectFirstUrl(activeInputMessage)),
+    [activeInputMessage]
   );
   React.useLayoutEffect(() => {
     if (subscribeInputMessage && onSyncInputLayout) {
@@ -580,7 +576,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                 <InputTextWrapper>
                   {hasComposerUrl && (
                     <InputHighlightOverlay ref={inputOverlayRef} dir="auto" aria-hidden="true">
-                      {renderInputOverlayText(activeNormalizedOverlayMessage)}
+                      {renderInputOverlayText(activeInputMessage)}
                     </InputHighlightOverlay>
                   )}
                   <MessageInput
