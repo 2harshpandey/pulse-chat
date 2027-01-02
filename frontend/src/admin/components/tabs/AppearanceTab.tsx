@@ -975,7 +975,8 @@ export function AppearanceTab({ admin }: AppearanceTabProps) {
                       $bold={selectedBold}
                       $italic={selectedItalic}
                     >
-                      Hey! How does this font feel for everyday chatting? ✨
+                      Hey! How does this font feel for everyday chatting?{' '}
+                      <span className="emoji-inline">✨</span>
                       <PreviewTimestamp>09:41 PM</PreviewTimestamp>
                     </PreviewBubble>
                   </PreviewBubbleRow>

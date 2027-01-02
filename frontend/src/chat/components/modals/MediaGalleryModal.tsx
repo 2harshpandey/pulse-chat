@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import type { Message, ReactionsPopupData } from '../../types';
 import { filterValidReactions } from '../../constants';
-import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId, isEditableElement } from '../../utils';
+import { sanitizeMediaUrl, withCloudinaryTransform, getMediaGatePreviewUrl, isNonTouchDevice, isPhotoOrGif, isGifMessage, copyImageToClipboard, getDeletedForMeIds, normalizeMessageId, isEditableElement, wrapEmojis } from '../../utils';
 import { VideoPlayer, controlActiveVideo, seekActiveVideoToPercent, stepActiveVideoVolume, getVideoTimelinePercentFromKey } from '../../VideoPlayer';
 import { MediaDownloadButton } from '../message';
 import { usePhotoZoom } from '../../hooks/usePhotoZoom';
@@ -992,7 +992,7 @@ export const MediaGalleryModal: React.FC<MediaGalleryModalProps> = React.memo(({
           }}
         >
           {currentItem.text && (
-            <MediaGalleryCaption>{currentItem.text}</MediaGalleryCaption>
+            <MediaGalleryCaption>{wrapEmojis(currentItem.text)}</MediaGalleryCaption>
           )}
 
           {activeItems.length > 1 && (

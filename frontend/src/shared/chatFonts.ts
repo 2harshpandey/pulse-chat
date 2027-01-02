@@ -93,14 +93,14 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
   },
   {
     id: 'cursive',
-    label: 'Lobster Two',
+    label: 'Satisfy',
     category: 'Cursive',
-    tagline: 'Sleek, balanced modern cursive',
+    tagline: 'Graceful, airy right-slanted cursive',
     specimen: 'Aa',
-    fontFamily: `'Lobster Two', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
+    fontFamily: `'Satisfy', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
     googleFontsUrl:
-      'https://fonts.googleapis.com/css2?family=Lobster+Two:ital,wght@0,400;0,700;1,400;1,700&display=swap',
-    opticalScale: 1.08,
+      'https://fonts.googleapis.com/css2?family=Satisfy&display=swap',
+    opticalScale: 1.12,
   },
 ]);
 
@@ -182,7 +182,14 @@ export function ensureChatFontLoaded(rawId: unknown): void {
   }
 
   const linkId = `pulse-chat-font-${option.id}`;
-  if (document.getElementById(linkId)) return;
+  const existing = document.getElementById(linkId);
+  if (existing instanceof HTMLLinkElement) {
+    if (existing.getAttribute('href') !== option.googleFontsUrl) {
+      existing.crossOrigin = 'anonymous';
+      existing.href = option.googleFontsUrl;
+    }
+    return;
+  }
 
   const link = document.createElement('link');
   link.id = linkId;

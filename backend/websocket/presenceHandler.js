@@ -640,7 +640,7 @@ const handleUserJoin = async ({
         },
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).catch(err => logger.error('Failed to save user:', err));
 
   broadcastToAdmins(roomId, 'user_joined', { userId, username });

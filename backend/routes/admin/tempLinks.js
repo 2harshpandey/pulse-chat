@@ -55,7 +55,7 @@ module.exports = (wss, broadcasts) => {
       const link = await TempLink.findOneAndUpdate(
         { _id: req.params.id, roomId },
         { isRevoked: true, revokedAt: new Date() },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!link) return res.status(404).json({ error: 'Link not found.' });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { preserveKeyboardFocus, isNonTouchDevice } from '../utils';
+import { preserveKeyboardFocus, isNonTouchDevice, wrapEmojis } from '../utils';
 import {
   PinnedBannerContainer,
   PinnedBannerIconWrapper,
@@ -191,7 +191,9 @@ export const PinnedMessageBanner: React.FC<PinnedMessageBannerProps> = ({
                 </div>
               );
             }
-            return msg.text || 'Attachment';
+            return msg.text ? (
+              <span data-chat-font-text="true">{wrapEmojis(msg.text)}</span>
+            ) : 'Attachment';
           })()}
         </PinnedBannerText>
       </PinnedBannerContentWrapper>

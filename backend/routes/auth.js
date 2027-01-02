@@ -322,7 +322,7 @@ const issueAuthenticatedSession = ({
         sessionToken: 1,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).catch((err) => logger.error(`Failed to persist User session in auth ${viaTempLink ? 'verify-temp' : 'verify'}:`, err));
 
   return sessionToken;
@@ -587,7 +587,7 @@ router.post('/api/auth/verify-temp', authLimiter, async (req, res) => {
           },
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedTempLink) {

@@ -8,6 +8,8 @@ import {
   subscribeAudioDuration,
   getDeletedForMeIds,
   isGiphyUrl,
+  isUserReplyText,
+  wrapEmojis,
 } from '../../utils';
 import { quoteLog, isTouchDevice } from '../../constants';
 import { QuotedMessageContainer, QuotedMediaThumb, QuotedAudioDurationBadge } from '../../ChatStyledComponents';
@@ -255,7 +257,13 @@ export const MessageQuotedPreview: React.FC<MessageQuotedPreviewProps> = React.m
       <div style={{ flex: 1, minWidth: 0 }}>
         <p>{msg.replyingTo.username}</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, marginTop: '1px' }}>
-          <span style={{
+          <span
+            data-chat-font-text={
+              isTargetDeleted || (!isGroupReply && isUserReplyText(msg.replyingTo))
+                ? 'true'
+                : undefined
+            }
+            style={{
             flex: '0 1 auto',
             minWidth: 0,
             overflow: 'hidden',
@@ -270,17 +278,28 @@ export const MessageQuotedPreview: React.FC<MessageQuotedPreviewProps> = React.m
                       ? 'You deleted this message.'
                       : 'This message has been deleted.'))
               : isGroupReply ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', minWidth: 0 }}>
                     <MediaAlbumIcon size={13} style={{ opacity: 0.9, flexShrink: 0 }} />
-                    <span style={{ fontWeight: 600 }}>{groupMediaCount} media</span>
-                    {displayCaption ? <span>• {displayCaption}</span> : null}
+                    <span style={{ fontWeight: 600, flexShrink: 0 }}>{groupMediaCount} media</span>
+                    {displayCaption ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flex: '0 1 auto', minWidth: 0, overflow: 'hidden' }}>
+                        <span style={{ flexShrink: 0 }}>•</span>
+                        <span
+                          data-chat-font-text="true"
+                          style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                          {wrapEmojis(displayCaption)}
+                        </span>
+                      </span>
+                    ) : null}
                   </span>
                 )
-              : (msg.replyingTo.text ||
-                 (msg.replyingTo.type === 'video' ? 'Video' :
-                  msg.replyingTo.type === 'image' ? 'Photo' :
-                  msg.replyingTo.type === 'audio' ? 'Voice Message' :
-                  msg.replyingTo.type === 'file' ? 'File' : ''))}
+              : msg.replyingTo.text
+                ? wrapEmojis(msg.replyingTo.text)
+                : (msg.replyingTo.type === 'video' ? 'Video' :
+                   msg.replyingTo.type === 'image' ? 'Photo' :
+                   msg.replyingTo.type === 'audio' ? 'Voice Message' :
+                   msg.replyingTo.type === 'file' ? 'File' : '')}
           </span>
           {!isTargetDeleted && msg.replyingTo.type === 'audio' && Boolean(resolvedDuration && resolvedDuration > 0) && (
             <QuotedAudioDurationBadge

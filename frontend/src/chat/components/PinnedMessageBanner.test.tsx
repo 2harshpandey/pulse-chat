@@ -175,6 +175,30 @@ describe('PinnedMessageBanner', () => {
     const banner = screen.getByText('rebrand.ly/examplephotos');
     banner.click();
     expect(handleClick).toHaveBeenCalledTimes(1);
+    expect(banner.getAttribute('data-chat-font-text')).toBe('true');
+  });
+
+  it('wraps emojis in .emoji-inline inside pinned text while keeping media labels unstyled', () => {
+    const { rerender, container } = render(
+      <PinnedMessageBanner
+        pinnedMessages={[{ id: 'm1', text: 'Hello 💕', type: 'text' }]}
+        currentPinnedIndex={0}
+        isJumpingToPinned={false}
+        onClick={vi.fn()}
+      />
+    );
+    expect(container.querySelector('[data-chat-font-text="true"]')).not.toBeNull();
+    expect(container.querySelector('.emoji-inline')?.textContent).toBe('💕');
+
+    rerender(
+      <PinnedMessageBanner
+        pinnedMessages={[{ id: 'm2', text: '', type: 'image', url: 'https://example.com/a.jpg' }]}
+        currentPinnedIndex={0}
+        isJumpingToPinned={false}
+        onClick={vi.fn()}
+      />
+    );
+    expect(container.querySelector('[data-chat-font-text="true"]')).toBeNull();
   });
 });
 

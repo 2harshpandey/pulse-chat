@@ -8,6 +8,7 @@ import {
   fastPopIn,
   replySlideIn
 } from './chat.animations';
+import { chatFontPreviewCss } from './chat.ui.styles';
 
 export const FileAttachmentCard = styled.div`
   display: flex;
@@ -641,7 +642,11 @@ export const FilePreviewCaptionInput = styled.input`
   border-radius: 20px;
   padding: 10px 16px;
   color: white;
-  font-size: 0.92rem;
+  font-family: var(--chat-font-family, inherit);
+  font-size: calc(0.92rem * var(--chat-font-scale, 1));
+  font-weight: var(--chat-font-weight, 400);
+  font-style: var(--chat-font-style, normal);
+  line-height: 1.4;
   outline: none;
   transition: all 0.3s ease;
   &::placeholder { color: rgba(255,255,255,0.4); }
@@ -1716,8 +1721,8 @@ export const MediaGalleryCaption = styled.div`
   max-width: 640px;
   text-align: center;
   color: rgba(255, 255, 255, 0.95);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  ${chatFontPreviewCss('0.9rem')}
+  unicode-bidi: plaintext;
   padding: 4px 14px;
   background: rgba(0, 0, 0, 0.55);
   border-radius: 14px;

@@ -342,7 +342,7 @@ const handleDeleteForEveryone = async ({ ws, parsedMessage, wss, broadcastToAdmi
           replyingTo: "",
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedMessage) {

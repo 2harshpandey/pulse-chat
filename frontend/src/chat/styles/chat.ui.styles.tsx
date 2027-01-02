@@ -1,10 +1,37 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import {
   systemMsgFade,
   scrollBtnBounce,
   newMessageBadgeGlow,
   modalSlideUp
 } from './chat.animations';
+
+/** Keeps wrapped inline/standalone emojis upright, regular weight, and inline inside ellipsis containers */
+export const inlineEmojiResetCss = css`
+  span.emoji-inline,
+  span.emoji-standalone {
+    font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    font-style: normal;
+    font-weight: 400;
+    display: inline-block;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: inherit;
+    opacity: 1;
+    vertical-align: -0.08em;
+  }
+`;
+
+/** Shared chat typography & inline-emoji safety mixin for compact preview/caption surfaces */
+export const chatFontPreviewCss = (baseSize: string) => css`
+  font-family: var(--chat-font-family, inherit);
+  font-size: calc(${baseSize} * var(--chat-font-scale, 1));
+  font-weight: var(--chat-font-weight, 400);
+  font-style: var(--chat-font-style, normal);
+  line-height: 1.38;
+  ${inlineEmojiResetCss}
+`;
 
 export const MessageText = styled.p`
   user-select: text; /* Allow selection on PC */
@@ -34,7 +61,7 @@ export const MessageText = styled.p`
   }
   @media (max-width: 768px) {
     user-select: none; /* Disable selection on mobile */
-    font-size: 0.9rem;
+    font-size: calc(0.9rem * var(--chat-font-scale, 1));
     .emoji-standalone {
       font-size: 1.5rem;
       line-height: 1.2;

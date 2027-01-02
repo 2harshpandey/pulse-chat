@@ -5,6 +5,7 @@ import {
   quoteJumpHighlight, pulseBorderAnim, floatAnim, selectModeSlideUp,
   recordingBlink, recordingBarSlideIn, micButtonPop
 } from './chat.animations';
+import { chatFontPreviewCss, inlineEmojiResetCss } from './chat.ui.styles';
 
 // --- EMOJI PANEL ---
 export const EmojiPickerWrapper = styled.div`
@@ -303,6 +304,11 @@ export const PinnedBannerText = styled.span`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.38;
+  [data-chat-font-text='true'] {
+    ${chatFontPreviewCss('0.9rem')}
+    padding-inline-end: 0.12em;
+  }
 `;
 
 export const MessagePinIconWrapper = styled.div<{ $sender?: string }>`
@@ -623,6 +629,11 @@ export const EditPreviewText = styled.div`
     text-overflow: ellipsis;
     opacity: 0.85;
   }
+  span[data-chat-font-text='true'] {
+    ${chatFontPreviewCss('0.88rem')}
+    padding-inline-end: 0.12em;
+  }
+  ${inlineEmojiResetCss}
 `;
 
 export const EditPreviewDismiss = styled.button`

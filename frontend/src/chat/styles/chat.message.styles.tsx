@@ -15,6 +15,7 @@ import {
   activityIconPulse
 } from './chat.animations';
 import { MessageBubble } from './chat.layout.styles';
+import { chatFontPreviewCss, inlineEmojiResetCss } from './chat.ui.styles';
 
 export const GifPickerModal = styled.div`
   position: fixed; top: var(--app-offset-top, 0px); left: 0; right: 0; height: var(--app-height, 100dvh); background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 50;
@@ -480,6 +481,11 @@ export const ReplyText = styled.div`
   flex-grow: 1; font-size: 0.9rem; color: var(--text-secondary); min-width: 0; overflow: hidden;
   p { font-weight: bold; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-chat-font-text='true'] {
+    ${chatFontPreviewCss('0.9rem')}
+    padding-inline-end: 0.12em;
+  }
+  ${inlineEmojiResetCss}
 `;
 
 export const QuotedAudioDurationBadge = styled.span<{ $sender?: 'me' | 'other' }>`
@@ -562,6 +568,11 @@ export const QuotedMessageContainer = styled.div<{ $sender: 'me' | 'other' }>`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  [data-chat-font-text='true'] {
+    ${chatFontPreviewCss('0.9rem')}
+    padding-inline-end: 0.12em;
+  }
+  ${inlineEmojiResetCss}
   ${props => props.$sender === 'other' && `
     [data-theme='dark'] & {
       background: #253348;
@@ -1264,6 +1275,11 @@ export const ReportMessageMeta = styled.div`
     font-size: 0.8rem;
     color: var(--text-secondary);
     word-break: break-word;
+  }
+  span[data-chat-font-text='true'] {
+    ${chatFontPreviewCss('0.82rem')}
+    unicode-bidi: plaintext;
+    text-align: start;
   }
 `;
 

@@ -48,12 +48,19 @@ describe('AppearanceTab & chatFonts', () => {
     ensureChatFontLoaded('cursive');
     const links = document.head.querySelectorAll('#pulse-chat-font-cursive');
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toContain('Lobster+Two');
-    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.08');
+    expect(links[0].getAttribute('href')).toContain('Satisfy');
+    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.12');
     expect(getChatFontCssVars('cursive')['--chat-font-weight']).toBe('400');
     expect(getChatFontCssVars('cursive')['--chat-font-style']).toBe('normal');
     expect(getChatFontCssVars('cursive', true, true)['--chat-font-weight']).toBe('700');
     expect(getChatFontCssVars('cursive', true, true)['--chat-font-style']).toBe('italic');
+
+    // Stale stylesheet link (e.g. left over during Vite HMR) must be refreshed in place
+    links[0].setAttribute('href', 'https://fonts.googleapis.com/css2?family=Lobster+Two:ital@1&display=swap');
+    ensureChatFontLoaded('cursive');
+    const refreshedLinks = document.head.querySelectorAll('#pulse-chat-font-cursive');
+    expect(refreshedLinks).toHaveLength(1);
+    expect(refreshedLinks[0].getAttribute('href')).toBe(resolveChatFont('cursive').googleFontsUrl);
   });
 
   it('applies room_font_updated for custom alias and case-mismatched URLs using canonicalRoomIdRef', () => {
@@ -156,7 +163,7 @@ describe('AppearanceTab & chatFonts', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(CHAT_FONT_OPTIONS.length);
 
-    const cursiveCard = screen.getByRole('radio', { name: /Lobster Two/i });
+    const cursiveCard = screen.getByRole('radio', { name: /Satisfy/i });
     await waitFor(() => {
       expect(cursiveCard).not.toBeDisabled();
     });
@@ -170,13 +177,13 @@ describe('AppearanceTab & chatFonts', () => {
     expect(boldSwitch).toHaveAttribute('aria-checked', 'true');
     expect(italicSwitch).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Unsaved change')).toBeInTheDocument();
-    expect(screen.getByText(/Live Preview · Lobster Two · Bold \+ Italic/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live Preview · Satisfy · Bold \+ Italic/i)).toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: 'Save Font' });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Lobster Two · Bold + Italic');
+      expect(screen.getByRole('status')).toHaveTextContent('Satisfy · Bold + Italic');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -191,5 +198,7 @@ describe('AppearanceTab & chatFonts', () => {
       })
     );
     expect(screen.getByRole('button', { name: 'Reset to Default' })).toBeInTheDocument();
+    const previewSparkle = document.querySelector('.emoji-inline');
+    expect(previewSparkle?.textContent).toBe('✨');
   });
 });

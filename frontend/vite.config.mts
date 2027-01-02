@@ -84,6 +84,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: true,
+      watch: {
+        ignored: ['**/.ssr-prerender/**'],
+      },
     },
     preview: {
       port: 3000,

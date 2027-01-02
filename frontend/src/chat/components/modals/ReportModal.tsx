@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Message } from '../../types';
 import { MIN_REPORT_REASON_LENGTH, MAX_REPORT_REASON_LENGTH } from '../../constants';
+import { wrapEmojis } from '../../utils';
 import {
   ReportModal as StyledReportModal,
   ReportDialog,
@@ -56,7 +57,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         </ReportSubtext>
         <ReportMessageMeta>
           <strong>Reported message</strong>
-          <span>{messagePreview}</span>
+          <span data-chat-font-text={targetMessage.text?.trim() ? 'true' : undefined}>
+            {targetMessage.text?.trim() ? wrapEmojis(messagePreview) : messagePreview}
+          </span>
         </ReportMessageMeta>
         <ReportReasonInput
           value={reportReason}

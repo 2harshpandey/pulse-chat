@@ -54,6 +54,19 @@ export const isGroupStartMessage = (current: Message, prev?: Message | null): bo
 
 export const EMOJI_SEQUENCE_RE = /(?:\u{1F3F4}[\u{E0060}-\u{E007F}]+[\u{E007F}]|[\u{1F1E6}-\u{1F1FF}]{2}|(?:(?![\u00A9\u00AE\u2122](?!\uFE0F))\p{Extended_Pictographic})(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})*)*|[0-9#*]\uFE0F?\u20E3|\p{Emoji_Modifier})/gu;
 
+const MEDIA_FALLBACK_LABEL_RE = /^(?:Image|Photo|Video|Voice Message|File|GIF)$/i;
+
+/** Returns true when a quote/reply item carries real user-authored text rather than a media fallback label. */
+export const isUserReplyText = (
+  item: { text?: string | null; type?: string | null } | null | undefined
+): boolean => {
+  if (typeof item?.text !== 'string' || !item.text) return false;
+  if (item.type && item.type !== 'text' && MEDIA_FALLBACK_LABEL_RE.test(item.text.trim())) {
+    return false;
+  }
+  return true;
+};
+
 export const wrapEmojis = (value: string, isStandalone: boolean = false): React.ReactNode[] => {
   const result: React.ReactNode[] = [];
   let lastIndex = 0;

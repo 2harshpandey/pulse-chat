@@ -10,6 +10,8 @@ import {
   resolveAudioDuration,
   getDeletedForMeIds,
   preserveKeyboardFocus,
+  isUserReplyText,
+  wrapEmojis,
 } from '../../utils';
 import { MediaAlbumIcon } from '../message/MediaAlbumIcon';
 import { getDeletedForMeMessageLabel } from '../message/MessageQuotedPreview';
@@ -216,7 +218,18 @@ export const ReplyEditPreviewBanner: React.FC<ReplyEditPreviewBannerProps> = ({
         ) : null}
         <ReplyText>
           <p>Replying to {replyingTo.username}</p>
-          <span style={replyingTo.isDeleted ? { fontStyle: 'italic', opacity: 0.7 } : undefined}>
+          <span
+            data-chat-font-text={
+              replyingTo.isDeleted ||
+              (!isGroupReply &&
+                replyingTo.type !== 'audio' &&
+                !isGiphyUrl(replyingTo.url) &&
+                isUserReplyText(replyingTo))
+                ? 'true'
+                : undefined
+            }
+            style={replyingTo.isDeleted ? { fontStyle: 'italic', opacity: 0.7 } : undefined}
+          >
             {(() => {
               if (replyingTo.isDeleted) {
                 return replyingTo.deletedBy === 'admin'
@@ -231,8 +244,14 @@ export const ReplyEditPreviewBanner: React.FC<ReplyEditPreviewBannerProps> = ({
                     <MediaAlbumIcon size={14} style={{ opacity: 0.85, flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, flexShrink: 0 }}>{groupMediaCount} media</span>
                     {displayCaption ? (
-                      <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        • {displayCaption}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flex: '0 1 auto', minWidth: 0, overflow: 'hidden' }}>
+                        <span style={{ flexShrink: 0 }}>•</span>
+                        <span
+                          data-chat-font-text="true"
+                          style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                          {wrapEmojis(displayCaption)}
+                        </span>
                       </span>
                     ) : null}
                   </span>
@@ -241,8 +260,11 @@ export const ReplyEditPreviewBanner: React.FC<ReplyEditPreviewBannerProps> = ({
               if (replyingTo.type === 'audio') {
                 return (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', minWidth: 0 }}>
-                    <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {replyingTo.text || 'Voice Message'}
+                    <span
+                      data-chat-font-text={isUserReplyText(replyingTo) ? 'true' : undefined}
+                      style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    >
+                      {replyingTo.text ? wrapEmojis(replyingTo.text) : 'Voice Message'}
                     </span>
                     {Boolean(replyAudioDuration && replyAudioDuration > 0) && (
                       <QuotedAudioDurationBadge data-testid="quoted-audio-duration-badge">
@@ -256,9 +278,9 @@ export const ReplyEditPreviewBanner: React.FC<ReplyEditPreviewBannerProps> = ({
                 );
               }
               if (isGiphyUrl(replyingTo.url)) return 'GIF';
-              if (replyingTo.type === 'image') return replyingTo.text || 'Image';
-              if (replyingTo.type === 'video') return replyingTo.text || 'Video';
-              if (replyingTo.text) return replyingTo.text;
+              if (replyingTo.type === 'image') return replyingTo.text ? wrapEmojis(replyingTo.text) : 'Image';
+              if (replyingTo.type === 'video') return replyingTo.text ? wrapEmojis(replyingTo.text) : 'Video';
+              if (replyingTo.text) return wrapEmojis(replyingTo.text);
               return 'Message';
             })()}
           </span>
@@ -295,7 +317,9 @@ export const ReplyEditPreviewBanner: React.FC<ReplyEditPreviewBannerProps> = ({
           </EditPreviewIcon>
           <EditPreviewText>
             <p>Editing message</p>
-            <span>{editingMessageOriginalText || 'Message'}</span>
+            <span data-chat-font-text={editingMessageOriginalText ? 'true' : undefined}>
+              {editingMessageOriginalText ? wrapEmojis(editingMessageOriginalText) : 'Message'}
+            </span>
           </EditPreviewText>
           <EditPreviewDismiss
             onPointerDown={preserveKeyboardFocus}

@@ -171,6 +171,14 @@ a.chat-link:hover {
   text-decoration: none;
 }
 
+/* Keep emojis upright, regular weight, and in native color emoji fonts regardless of room font/bold/italic */
+.emoji-inline,
+.emoji-standalone {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+}
+
 @keyframes spin {
   from {
     transform: rotate(0deg);

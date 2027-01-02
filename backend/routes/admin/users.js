@@ -311,7 +311,7 @@ module.exports = (wss, broadcasts) => {
       const blockedUser = await BlockedUser.findOneAndUpdate(
         { roomId, userId: { $eq: userId }, isBlocked: true },
         { isBlocked: false, unblockedAt: new Date() },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!blockedUser) return res.status(404).json({ error: 'Blocked user not found.' });
 

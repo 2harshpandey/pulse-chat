@@ -283,5 +283,20 @@ describe('Emoji sequence parsing and wrapEmojis', () => {
     expect(nbsp.textContent).toBe('foo\u00A0bar pulsechat.tech');
     cleanup();
   });
+
+  it('isUserReplyText distinguishes real user text from media fallback labels', async () => {
+    const { isUserReplyText } = await import('./utils');
+
+    expect(isUserReplyText({ type: 'audio', text: 'Voice Message' })).toBe(false);
+    expect(isUserReplyText({ type: 'image', text: 'Image' })).toBe(false);
+    expect(isUserReplyText({ type: 'video', text: 'Photo' })).toBe(false);
+    expect(isUserReplyText({ type: 'file', text: 'File' })).toBe(false);
+    expect(isUserReplyText({ type: 'image', text: 'GIF' })).toBe(false);
+    expect(isUserReplyText({ type: 'audio', text: 'listen to this 🎧' })).toBe(true);
+    expect(isUserReplyText({ type: 'text', text: 'Voice Message' })).toBe(true);
+    expect(isUserReplyText({ type: 'text', text: 'Photo' })).toBe(true);
+    expect(isUserReplyText({ type: 'text', text: '' })).toBe(false);
+    expect(isUserReplyText(null)).toBe(false);
+  });
 });
 
