@@ -48,8 +48,8 @@ describe('AppearanceTab & chatFonts', () => {
     ensureChatFontLoaded('cursive');
     const links = document.head.querySelectorAll('#pulse-chat-font-cursive');
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toContain('Satisfy');
-    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.12');
+    expect(links[0].getAttribute('href')).toContain('Courgette');
+    expect(getChatFontCssVars('cursive')['--chat-font-scale']).toBe('1.06');
     expect(getChatFontCssVars('cursive')['--chat-font-weight']).toBe('400');
     expect(getChatFontCssVars('cursive')['--chat-font-style']).toBe('normal');
     expect(getChatFontCssVars('cursive', true, true)['--chat-font-weight']).toBe('700');
@@ -163,7 +163,7 @@ describe('AppearanceTab & chatFonts', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(CHAT_FONT_OPTIONS.length);
 
-    const cursiveCard = screen.getByRole('radio', { name: /Satisfy/i });
+    const cursiveCard = screen.getByRole('radio', { name: /Courgette/i });
     await waitFor(() => {
       expect(cursiveCard).not.toBeDisabled();
     });
@@ -177,13 +177,13 @@ describe('AppearanceTab & chatFonts', () => {
     expect(boldSwitch).toHaveAttribute('aria-checked', 'true');
     expect(italicSwitch).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Unsaved change')).toBeInTheDocument();
-    expect(screen.getByText(/Live Preview · Satisfy · Bold \+ Italic/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live Preview · Courgette · Bold \+ Italic/i)).toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: 'Save Font' });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Satisfy · Bold + Italic');
+      expect(screen.getByRole('status')).toHaveTextContent('Courgette · Bold + Italic');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(

@@ -93,14 +93,14 @@ export const CHAT_FONT_OPTIONS: ReadonlyArray<ChatFontOption> = Object.freeze([
   },
   {
     id: 'cursive',
-    label: 'Satisfy',
+    label: 'Courgette',
     category: 'Cursive',
-    tagline: 'Graceful, airy right-slanted cursive',
+    tagline: 'Smooth, legible right-slanted cursive',
     specimen: 'Aa',
-    fontFamily: `'Satisfy', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
+    fontFamily: `'Courgette', 'Segoe Script', 'Apple Chancery', ${MULTILINGUAL_FALLBACKS}, cursive`,
     googleFontsUrl:
-      'https://fonts.googleapis.com/css2?family=Satisfy&display=swap',
-    opticalScale: 1.12,
+      'https://fonts.googleapis.com/css2?family=Courgette&display=swap',
+    opticalScale: 1.06,
   },
 ]);
 
