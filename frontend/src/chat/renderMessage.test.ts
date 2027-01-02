@@ -240,5 +240,41 @@ describe('Emoji sequence parsing and wrapEmojis', () => {
     expect((result[2] as ReactElement).props.className).toBe('emoji-standalone');
     expect((result[2] as ReactElement).props.children).toBe('🤦🏻');
   });
+
+  it('renderInputOverlayText keeps textarea-exact metrics, avoids break-all/emoji spans/<a> tags, and preserves trailing newlines', async () => {
+    const React = await import('react');
+    const { render, cleanup } = await import('@testing-library/react');
+    const { renderInputOverlayText } = await import('./utils/urlLinkUtils');
+
+    const payload = 'aur haan pulsechat.tech 🎉 <script>alert(1)</script> مرحبا\n';
+    const { container } = render(React.createElement('div', null, renderInputOverlayText(payload)));
+
+    // Renders URL as plain <span>, never an interactive <a> inside the aria-hidden overlay
+    expect(container.querySelector('a')).toBeNull();
+    const linkSpan = container.querySelector('span.chat-link') as HTMLElement;
+    expect(linkSpan).not.toBeNull();
+    expect(linkSpan.textContent).toBe('pulsechat.tech');
+    expect(linkSpan.style.wordBreak).toBe('');
+
+    // Must not wrap emojis in .emoji-inline (which changes font-size and desyncs spellcheck)
+    expect(container.querySelector('.emoji-inline')).toBeNull();
+    expect(container.querySelector('.emoji-standalone')).toBeNull();
+
+    // Must render HTML-like payloads strictly as text (zero DOM XSS)
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.textContent).toContain('<script>alert(1)</script>');
+
+    // Trailing newline must end with \u200B so div scrollHeight reserves the blank line like <textarea>
+    expect(container.textContent?.endsWith('\n\u200B')).toBe(true);
+
+    // Without trailing newline, must not append \u200B
+    cleanup();
+    const { container: noTrailing } = render(
+      React.createElement('div', null, renderInputOverlayText('check pulsechat.tech'))
+    );
+    expect(noTrailing.textContent).toBe('check pulsechat.tech');
+    expect(noTrailing.textContent?.includes('\u200B')).toBe(false);
+    cleanup();
+  });
 });
 

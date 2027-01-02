@@ -212,6 +212,55 @@ export const renderTextWithLinks = (text: string, sender: 'me' | 'other'): React
   return result.length === 1 ? result[0] : <>{result}</>;
 };
 
+/**
+ * Renders mirror-overlay text for the transparent <textarea> composer.
+ * Must preserve exact plain-text metrics (no emoji font-size spans, no break-all
+ * overrides, and trailing zero-width space after '\n' so scrollHeight matches <textarea>).
+ */
+export const renderInputOverlayText = (text: string): React.ReactNode => {
+  if (!text) return null;
+  const parts = text.split(CANDIDATE_URL_RE);
+  const result: React.ReactNode[] = [];
+
+  if (parts.length === 1) {
+    result.push(text);
+  } else {
+    parts.forEach((part, i) => {
+      if (i % 2 === 0) {
+        if (part) result.push(part);
+        return;
+      }
+      const norm = normalizeUrl(part);
+      if (!norm) {
+        result.push(part);
+        return;
+      }
+      const trailing = part.slice(norm.display.length);
+      result.push(
+        <React.Fragment key={i}>
+          <span
+            className="chat-link"
+            style={{
+              color: 'var(--link-color)',
+              textDecoration: 'underline',
+              textUnderlineOffset: '2px',
+            }}
+          >
+            {norm.display}
+          </span>
+          {trailing || null}
+        </React.Fragment>
+      );
+    });
+  }
+
+  if (text.endsWith('\n')) {
+    result.push('\u200B');
+  }
+
+  return result.length === 1 ? result[0] : <>{result}</>;
+};
+
 export const detectFirstUrl = (text: string): string | null => {
   if (!text || typeof text !== 'string') return null;
   const re = new RegExp(CANDIDATE_URL_RE.source, 'gi');

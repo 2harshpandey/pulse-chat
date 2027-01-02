@@ -4,7 +4,7 @@ import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { Message, Gif } from '../types';
 import { MAX_MESSAGE_LENGTH } from '../constants';
 import { sanitizeMediaUrl, preserveKeyboardFocus, normalizeOverlayText, isNonTouchDevice } from '../utils';
-import { detectFirstUrl, renderTextWithLinks } from '../utils/urlLinkUtils';
+import { detectFirstUrl, renderInputOverlayText } from '../utils/urlLinkUtils';
 import { FilmIcon, FileIcon } from '../TypingIndicator';
 import {
   Footer,
@@ -181,11 +181,30 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
     () => (subscribeInputMessage ? normalizeOverlayText(activeInputMessage) : normalizedOverlayMessage),
     [subscribeInputMessage, activeInputMessage, normalizedOverlayMessage]
   );
+  const hasComposerUrl = React.useMemo(
+    () => Boolean(detectFirstUrl(activeNormalizedOverlayMessage)),
+    [activeNormalizedOverlayMessage]
+  );
   React.useLayoutEffect(() => {
     if (subscribeInputMessage && onSyncInputLayout) {
       onSyncInputLayout(activeInputMessage);
     }
-  }, [subscribeInputMessage, activeInputMessage, onSyncInputLayout]);
+    if (hasComposerUrl) {
+      onSyncInputOverlayScroll?.();
+    }
+  }, [subscribeInputMessage, activeInputMessage, onSyncInputLayout, hasComposerUrl, onSyncInputOverlayScroll]);
+
+  React.useEffect(() => {
+    const textarea = messageInputRef?.current;
+    if (!textarea || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (inputOverlayRef?.current) {
+        onSyncInputOverlayScroll?.();
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [messageInputRef, inputOverlayRef, onSyncInputOverlayScroll, hasComposerUrl]);
   const [previewSnapshot, setPreviewSnapshot] = React.useState<VoicePreviewSnapshot | null>(null);
   const [previewInitiallyPlaying, setPreviewInitiallyPlaying] = React.useState(false);
   const [isFinalizingRecording, setIsFinalizingRecording] = React.useState(false);
@@ -559,44 +578,37 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
                 </div>
 
                 <InputTextWrapper>
-                  {(() => {
-                    const hasUrl = Boolean(detectFirstUrl(activeNormalizedOverlayMessage));
-                    return (
-                      <>
-                        {hasUrl && (
-                          <InputHighlightOverlay ref={inputOverlayRef} aria-hidden="true">
-                            {renderTextWithLinks(activeNormalizedOverlayMessage, 'other')}
-                          </InputHighlightOverlay>
-                        )}
-                        <MessageInput
-                          $hasUrl={hasUrl}
-                          ref={messageInputRef}
-                          rows={1}
-                          id="chat-message-input"
-                          name="chatMessage"
-                          dir="auto"
-                          disabled={!isConnected}
-                          placeholder={
-                            !isConnected
-                              ? 'Connecting...'
-                              : editingMessageId
-                                ? 'Edit message...'
-                                : stagedFile || stagedGif
-                                  ? 'Add a caption...'
-                                  : 'Type your message...'
-                          }
-                          value={activeInputMessage}
-                          onChange={onInputChange}
-                          onFocus={onInputFocus}
-                          onBlur={onInputBlur}
-                          onKeyDown={onInputKeyDown}
-                          onPaste={onPaste}
-                          onScroll={onSyncInputOverlayScroll}
-                          maxLength={MAX_MESSAGE_LENGTH}
-                        />
-                      </>
-                    );
-                  })()}
+                  {hasComposerUrl && (
+                    <InputHighlightOverlay ref={inputOverlayRef} dir="auto" aria-hidden="true">
+                      {renderInputOverlayText(activeNormalizedOverlayMessage)}
+                    </InputHighlightOverlay>
+                  )}
+                  <MessageInput
+                    $hasUrl={hasComposerUrl}
+                    ref={messageInputRef}
+                    rows={1}
+                    id="chat-message-input"
+                    name="chatMessage"
+                    dir="auto"
+                    disabled={!isConnected}
+                    placeholder={
+                      !isConnected
+                        ? 'Connecting...'
+                        : editingMessageId
+                          ? 'Edit message...'
+                          : stagedFile || stagedGif
+                            ? 'Add a caption...'
+                            : 'Type your message...'
+                    }
+                    value={activeInputMessage}
+                    onChange={onInputChange}
+                    onFocus={onInputFocus}
+                    onBlur={onInputBlur}
+                    onKeyDown={onInputKeyDown}
+                    onPaste={onPaste}
+                    onScroll={onSyncInputOverlayScroll}
+                    maxLength={MAX_MESSAGE_LENGTH}
+                  />
                 </InputTextWrapper>
 
                 {activeInputMessage.length >= MAX_MESSAGE_LENGTH - 200 && (

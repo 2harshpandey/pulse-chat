@@ -205,6 +205,19 @@ describe('Audit Fixes & Consolidations Regression Suite', () => {
       });
       expect(textarea.style.height).toBe('auto');
       expect(overlay.style.height).toBe('auto');
+
+      // syncInputOverlayScroll mirrors overflowY, height, scrollTop, and scrollLeft synchronously
+      textarea.style.height = '120px';
+      textarea.style.overflowY = 'auto';
+      textarea.scrollTop = 64;
+      textarea.scrollLeft = 8;
+      act(() => {
+        result.current.syncInputOverlayScroll();
+      });
+      expect(overlay.style.height).toBe('120px');
+      expect(overlay.style.overflowY).toBe('auto');
+      expect(overlay.scrollTop).toBe(64);
+      expect(overlay.scrollLeft).toBe(8);
     } finally {
       rafSpy.mockRestore();
       cafSpy.mockRestore();

@@ -798,18 +798,22 @@ export const PlusMenuItem = styled.button`
   &:hover svg { transform: scale(1.1); stroke: var(--accent-blue); }
 `;
 
-export const MessageInput = styled.textarea<{ $hasUrl?: boolean }>`
+const sharedInputTextMetrics = css`
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid var(--border-secondary);
+  border: 1px solid transparent;
   border-radius: 0.75rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-  field-sizing: content;
   font-family: inherit;
   font-size: 1rem;
-  line-height: 24px;
+  line-height: 1.5;
   letter-spacing: inherit;
+  word-spacing: inherit;
   font-weight: inherit;
+  font-kerning: inherit;
+  font-variant-ligatures: inherit;
+  tab-size: 4;
+  text-align: start;
+  unicode-bidi: plaintext;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   white-space: pre-wrap;
@@ -817,12 +821,23 @@ export const MessageInput = styled.textarea<{ $hasUrl?: boolean }>`
   overflow-wrap: break-word;
   word-break: break-word;
   box-sizing: border-box;
-  resize: none;
   max-height: 120px;
   overflow-y: hidden;
+  overflow-x: hidden;
   scrollbar-gutter: stable;
-  touch-action: manipulation;
   scrollbar-width: thin;
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+`;
+
+export const MessageInput = styled.textarea<{ $hasUrl?: boolean }>`
+  ${sharedInputTextMetrics}
+  display: block;
+  border-color: var(--border-secondary);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  field-sizing: content;
+  resize: none;
+  touch-action: manipulation;
   scrollbar-color: var(--scrollbar-thumb) transparent;
   background: ${p => p.$hasUrl ? 'transparent' : 'var(--bg-input)'};
   color: ${p => p.$hasUrl ? 'transparent' : 'var(--text-primary)'};
@@ -840,8 +855,6 @@ export const MessageInput = styled.textarea<{ $hasUrl?: boolean }>`
     animation: ${inputFocusGlow} 0.6s ease-out forwards;
   }
   &::placeholder { color: ${p => p.$hasUrl ? 'transparent' : 'var(--text-muted)'}; transition: color 0.3s ease; }
-  &::-webkit-scrollbar { width: 8px; }
-  &::-webkit-scrollbar-track { background: transparent; }
   &::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
   &::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
 `;
@@ -853,39 +866,17 @@ export const InputTextWrapper = styled.div`
 `;
 
 export const InputHighlightOverlay = styled.div`
+  ${sharedInputTextMetrics}
   position: absolute;
-  top: 1px;
-  left: 1px;
-  right: 1px;
-  bottom: 1px;
-  padding: 0.75rem;
-  font-family: inherit;
-  font-size: 1rem;
-  line-height: 24px;
-  letter-spacing: inherit;
-  font-weight: inherit;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  box-sizing: border-box;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  word-break: break-word;
+  inset: 0;
+  height: 100%;
   color: var(--text-primary);
-  border-radius: calc(0.75rem - 1px);
   background: var(--bg-input);
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  max-height: 120px;
-  overflow-y: auto;
-  overflow-x: hidden;
   z-index: 0;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  &::-webkit-scrollbar { width: 8px; }
-  &::-webkit-scrollbar-track { background: transparent; }
   &::-webkit-scrollbar-thumb { background: transparent; }
 `;
 

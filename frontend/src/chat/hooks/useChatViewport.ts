@@ -580,9 +580,17 @@ export function useChatViewport({
 
 
   const syncInputOverlayScroll = useCallback(() => {
-    if (!messageInputRef.current || !inputOverlayRef.current) return;
-    inputOverlayRef.current.scrollTop = messageInputRef.current.scrollTop;
-    inputOverlayRef.current.scrollLeft = messageInputRef.current.scrollLeft;
+    const textarea = messageInputRef.current;
+    const overlay = inputOverlayRef.current;
+    if (!textarea || !overlay) return;
+    if (textarea.style.height && overlay.style.height !== textarea.style.height) {
+      overlay.style.height = textarea.style.height;
+    }
+    if (textarea.style.overflowY && overlay.style.overflowY !== textarea.style.overflowY) {
+      overlay.style.overflowY = textarea.style.overflowY;
+    }
+    overlay.scrollTop = textarea.scrollTop;
+    overlay.scrollLeft = textarea.scrollLeft;
   }, [messageInputRef, inputOverlayRef]);
 
   const resetInputLayerHeight = useCallback(() => {
