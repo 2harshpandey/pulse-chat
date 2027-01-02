@@ -24,6 +24,19 @@ const BannerBar = styled.div`
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(8px);
 
+  /* Seamlessly cover the transparent 8px ::-webkit-scrollbar gutter on scrollable pages (e.g. Home) */
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    left: 100%;
+    width: 24px;
+    background: rgba(79, 70, 229, 0.94);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    pointer-events: none;
+  }
+
   @media (max-width: 640px) {
     font-size: 0.76rem;
     padding: 0.5rem 2.4rem 0.5rem 0.75rem;
