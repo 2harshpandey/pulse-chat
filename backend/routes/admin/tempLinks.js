@@ -24,6 +24,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`Temporary access link created in room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'temp_link_created', tempLink);
       broadcastToAdmins(roomId, 'activity', `Temporary access link created. Expires at ${expiresAt.toLocaleTimeString()}.`);
 
@@ -65,6 +66,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`Temporary access link revoked in room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'temp_link_revoked', link);
       broadcastToAdmins(roomId, 'activity', `Temporary access link revoked.`);
 

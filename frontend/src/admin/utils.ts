@@ -228,6 +228,8 @@ export const auditTypeLabel = (type: string, details?: any): string => {
     'messages_deleted_bubble': 'Messages Deleted (Bubble Kept)',
     'messages_hidden': 'Messages Hidden',
     'room_deleted': 'Room Deleted',
+    'join_password_updated': 'Join Password Updated',
+    'join_password_removed': 'Join Password Removed (Room Made Public)',
   };
   return labels[type] || type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 };

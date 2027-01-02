@@ -78,4 +78,4 @@ export interface UserReportData {
   reportedAt: string;
 }
 
-export type Tab = 'messages' | 'preview' | 'users' | 'reports' | 'access' | 'security' | 'activity' | 'logs' | 'settings' | 'rooms';
+export type Tab = 'messages' | 'preview' | 'users' | 'reports' | 'access' | 'security' | 'activity' | 'appearance' | 'logs' | 'settings' | 'rooms';

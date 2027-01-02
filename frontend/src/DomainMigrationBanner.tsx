@@ -68,6 +68,7 @@ interface DomainMigrationBannerProps {
 
 export function DomainMigrationBanner({ pathname }: DomainMigrationBannerProps) {
   const [visible, setVisible] = React.useState(false);
+  const bannerRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (!SHOW_MIGRATION_BANNER || !BANNER_ROUTES.has(pathname)) {
@@ -82,6 +83,36 @@ export function DomainMigrationBanner({ pathname }: DomainMigrationBannerProps) 
     }
   }, [pathname]);
 
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!visible || !bannerRef.current) {
+      root.style.setProperty('--migration-banner-height', '0px');
+      return;
+    }
+
+    const updateHeight = () => {
+      const el = bannerRef.current;
+      if (!el) return;
+      const height = Math.ceil(el.getBoundingClientRect().height);
+      root.style.setProperty('--migration-banner-height', `${height}px`);
+    };
+
+    updateHeight();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateHeight);
+      ro.observe(bannerRef.current);
+    }
+    window.addEventListener('resize', updateHeight);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateHeight);
+      root.style.setProperty('--migration-banner-height', '0px');
+    };
+  }, [visible]);
+
   if (!visible) return null;
 
   const handleDismiss = () => {
@@ -94,7 +125,7 @@ export function DomainMigrationBanner({ pathname }: DomainMigrationBannerProps) 
   };
 
   return (
-    <BannerBar role="status" aria-live="polite">
+    <BannerBar ref={bannerRef} role="status" aria-live="polite">
       <span>
         We&apos;ve moved from <BannerStrong>pulsechat.tech</BannerStrong> (expiring Jan 8, 2027) to{' '}
         <BannerStrong>getpulsechat.netlify.app</BannerStrong>. Please bookmark this link and re-login or reinstall the app if needed.

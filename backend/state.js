@@ -2,6 +2,8 @@
 // Single source of truth for all runtime Maps/Sets shared across
 // route modules and the WebSocket handler. Grouped by roomId.
 
+const { DEFAULT_CHAT_FONT } = require('./fonts');
+
 const roomStates = new Map(); // Map<roomId, RoomState>
 
 class RoomState {
@@ -18,6 +20,8 @@ class RoomState {
     this.pinnedMessages = [];           // Array of pinned message objects
     this.pinnedMessagesLoaded = false;  // Boolean
     this.frontendHiddenBefore = null;   // Date | null
+    this.chatFont = DEFAULT_CHAT_FONT;  // Allowlisted font ID
+    this.chatFontLoaded = false;        // True once hydrated from DB or explicitly set
   }
 }
 
@@ -207,6 +211,7 @@ module.exports = {
   roomStates,
   getRoomState,
   deleteRoomState,
+  pruneStaleState,
   userFingerprints,
   getCachedRoom,
   invalidateCachedRoom,

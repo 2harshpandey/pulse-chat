@@ -5,6 +5,8 @@ import { PasswordStrengthIndicator } from '../../../components/PasswordStrengthI
 import {
   ScrollContainer,
   SettingsStack,
+  SettingsGrid,
+  SettingsColumn,
   SettingsCard,
   SettingsCardHeader,
   SettingsTitleGroup,
@@ -202,8 +204,10 @@ export function RoomSettingsTab({ admin }: RoomSettingsTabProps) {
   return (
     <ScrollContainer>
       <SettingsStack>
-        {/* 1. Room Details */}
-        <SettingsCard>
+        <SettingsGrid>
+          <SettingsColumn>
+            {/* 1. Room Details */}
+            <SettingsCard>
           <SettingsCardHeader>
             <SettingsTitleGroup>
               <SettingsIconBadge aria-hidden="true">
@@ -404,9 +408,11 @@ export function RoomSettingsTab({ admin }: RoomSettingsTabProps) {
             }}
           />
         </SettingsCard>
+          </SettingsColumn>
 
-        {/* 3. Join Password & Privacy */}
-        <SettingsCard>
+          <SettingsColumn>
+            {/* 3. Join Password & Privacy */}
+            <SettingsCard>
           <SettingsCardHeader>
             <SettingsTitleGroup>
               <SettingsIconBadge aria-hidden="true">
@@ -526,6 +532,8 @@ export function RoomSettingsTab({ admin }: RoomSettingsTabProps) {
             }}
           />
         </SettingsCard>
+          </SettingsColumn>
+        </SettingsGrid>
       </SettingsStack>
     </ScrollContainer>
   );

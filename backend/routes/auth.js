@@ -103,6 +103,7 @@ async function resolveUsernameCollision({ roomId, username, userId, ip, userAgen
   if (viaTempLink) details.viaTempLink = true;
 
   await AuditLog.create({ roomId, type: 'join_failed_username_taken', details, ip, userAgent });
+  logger.warn(`Join failed (username taken) in room '${roomId}' for '${username}'${viaTempLink ? ' via temp link' : ''}.`);
   _broadcastToAdmins(roomId, 'audit_log', { roomId, type: 'join_failed_username_taken', details, ip, timestamp: new Date() });
   const activityMsg = viaTempLink
     ? `Temp link join attempt failed: Username '${username}' is already in use.`
@@ -194,6 +195,7 @@ const enforceRoomEntryAccess = async ({
       ip,
       userAgent,
     });
+    logger.warn(`Blocked user '${displayUsername || username || 'Unknown'}' (${userId}) denied entry to room '${roomId}'${viaTempLink ? ' via temp link' : ''}.`);
     _broadcastToAdmins(roomId, 'audit_log', {
       type: 'join_failed_blocked',
       details: { userId, username: displayUsername || username, reason: blockCheck.reason },
@@ -235,6 +237,7 @@ const enforceRoomEntryAccess = async ({
         ip,
         userAgent,
       });
+      logger.warn(`Join rejected by lockdown in room '${roomId}' for '${displayUsername || username || 'Unknown'}'${viaTempLink ? ' via temp link' : ''}.`);
       _broadcastToAdmins(roomId, 'audit_log', {
         type: 'join_failed_lockdown',
         details,
@@ -447,6 +450,7 @@ router.post('/api/auth/verify', authLimiter, checkPasswordRateLimit, async (req,
     } else {
       recordFailedPasswordAttempt(req.passwordRateLimitKey, req);
       await AuditLog.create({ roomId, type: 'join_failed_password', details: { userId, username }, ip, userAgent });
+      logger.warn(`Join failed (wrong password) in room '${roomId}' for '${username || 'Unknown'}'.`);
       _broadcastToAdmins(roomId, 'audit_log', { roomId, type: 'join_failed_password', details: { userId, username }, ip, timestamp: new Date() });
       _broadcastToAdmins(roomId, 'activity', `Join attempt failed: Incorrect password for user '${username || 'Unknown'}'.`);
       res.status(401).json({ success: false, error: 'Incorrect password.' });
@@ -522,18 +526,21 @@ router.post('/api/auth/verify-temp', authLimiter, async (req, res) => {
 
     if (tempLink.isRevoked) {
       await AuditLog.create({ roomId, type: 'temp_link_expired_attempt', details: { token: token.substring(0, 8) + '...', userId, username: username.trim(), reason: 'revoked' }, ip, userAgent });
+      logger.warn(`Revoked temp link join attempt in room '${roomId}' by '${username.trim()}'.`);
       _broadcastToAdmins(roomId, 'activity', `User '${username.trim()}' attempted to join via revoked access link.`);
       return res.status(410).json({ success: false, error: 'This link has been revoked.' });
     }
 
     if (new Date() > tempLink.expiresAt) {
       await AuditLog.create({ roomId, type: 'temp_link_expired_attempt', details: { token: token.substring(0, 8) + '...', userId, username: username.trim(), reason: 'expired' }, ip, userAgent });
+      logger.warn(`Expired temp link join attempt in room '${roomId}' by '${username.trim()}'.`);
       _broadcastToAdmins(roomId, 'activity', `User '${username.trim()}' attempted to join via expired access link.`);
       return res.status(410).json({ success: false, error: 'This link has expired.' });
     }
 
     if (tempLink.maxUses && tempLink.useCount >= tempLink.maxUses) {
       await AuditLog.create({ roomId, type: 'temp_link_expired_attempt', details: { token: token.substring(0, 8) + '...', userId, username: username.trim(), reason: 'max_uses_reached' }, ip, userAgent });
+      logger.warn(`Max-uses temp link join attempt in room '${roomId}' by '${username.trim()}'.`);
       _broadcastToAdmins(roomId, 'activity', `User '${username.trim()}' attempted to join via temporary access link that has reached its usage limit.`);
       return res.status(410).json({ success: false, error: 'This access link has reached its maximum usage limit.' });
     }
@@ -591,11 +598,13 @@ router.post('/api/auth/verify-temp', authLimiter, async (req, res) => {
         ip,
         userAgent,
       });
+      logger.warn(`In-flight revoked/expired temp link attempt in room '${roomId}' by '${username.trim()}'.`);
       _broadcastToAdmins(roomId, 'activity', `User '${username.trim()}' attempted to join via revoked or expired access link.`);
       return res.status(410).json({ success: false, error: 'This link has expired or has reached its usage limit.' });
     }
 
     await AuditLog.create({ roomId, type: 'temp_link_used', details: { token: token.substring(0, 8) + '...', userId: effectiveUserId, username: username.trim() }, ip, userAgent });
+    logger.info(`User '${username.trim()}' joined room '${roomId}' via temporary access link.`);
     _broadcastToAdmins(roomId, 'audit_log', { type: 'temp_link_used', details: { userId: effectiveUserId, username: username.trim() }, timestamp: new Date() });
     _broadcastToAdmins(roomId, 'activity', `User '${username.trim()}' joined via temporary access link.`);
 

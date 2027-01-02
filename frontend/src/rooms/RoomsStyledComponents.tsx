@@ -36,7 +36,7 @@ export const modalScaleIn = keyframes`
 
 export const TopControls = styled.div`
   position: absolute;
-  top: 1.5rem;
+  top: calc(1.5rem + var(--migration-banner-height, 0px));
   left: 1.5rem;
   display: flex;
   align-items: center;
@@ -44,7 +44,7 @@ export const TopControls = styled.div`
   z-index: 40;
 
   @media (max-width: 768px) {
-    top: 1rem;
+    top: calc(1rem + var(--migration-banner-height, 0px));
     left: 1rem;
     gap: 0.5rem;
   }

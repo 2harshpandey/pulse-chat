@@ -140,6 +140,8 @@ router.post('/', apiLimiter, async (req, res) => {
     });
 
     await newRoom.save();
+    logger.info(`New ${newRoom.isPrivate ? 'private' : 'public'} room created: '${newRoom.name}' (${newRoom.id}).`);
+    _broadcastToAdmins('me', 'activity', `New ${newRoom.isPrivate ? 'private' : 'public'} room created: '${newRoom.name}' (${newRoom.id}).`);
 
     res.status(201).json({
       success: true,
@@ -402,6 +404,7 @@ router.post('/admin-auth', authLimiter, checkAdminPasswordRateLimit, async (req,
   try {
     if ((lowerRoomId === 'me' || lowerRoomId === 'global') && process.env.ADMIN_PASSWORD && timingSafeEqualStr(adminPassword, process.env.ADMIN_PASSWORD)) {
        resetAdminAttemptsAcrossScope(req.passwordRateLimitKey, clientIp);
+       logger.info(`Super Admin authenticated via HTTP for room '${lowerRoomId}'.`);
        return res.json({ success: true, roomId: lowerRoomId });
     }
 
@@ -434,6 +437,7 @@ router.post('/admin-auth', authLimiter, checkAdminPasswordRateLimit, async (req,
         room.save().catch((err) => logger.error('Failed to upgrade legacy admin password:', err));
         invalidateCachedRoom(room.id);
       }
+      logger.info(`${matchesSuperPassword ? 'Super Admin' : 'Admin'} authenticated via HTTP for room '${room.id}'.`);
       return res.json({ success: true, roomId: room.id });
     }
 
@@ -513,6 +517,8 @@ router.put('/admin/details', adminLimiter, adminAuthWithAudit, async (req, res) 
     await room.save();
     invalidateCachedRoom(room.id);
     if (room.alias) invalidateCachedRoom(room.alias);
+    logger.info(`Room details updated for room '${room.id}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
+    _broadcastToAdmins(room.id, 'activity', 'Admin updated room details (name/description).');
     res.json({ success: true, name: room.name, description: room.description });
   } catch (error) {
     logger.error('Failed to update room details:', error);
@@ -571,6 +577,8 @@ router.put('/admin/roomId', adminLimiter, adminAuthWithAudit, async (req, res) =
       ]).catch((err) => logger.error('Failed to migrate records to canonical roomId on alias change:', err));
     }
 
+    logger.info(`Room URL alias changed for room '${room.id}' from '${previousAlias || room.id}' to '${alias}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
+    _broadcastToAdmins(room.id, 'activity', `Admin changed room URL ID from '${previousAlias || room.id}' to '${alias}'.`);
     res.json({ success: true, newAlias: alias, canonicalId: room.id, lastIdChangeAt: room.lastIdChangeAt });
   } catch (error) {
     logger.error('Failed to update room ID:', error);
@@ -616,12 +624,35 @@ router.put('/admin/joinPassword', adminLimiter, adminAuthWithAudit, async (req, 
       return res.status(400).json({ error: 'New password cannot be the same as the current password.' });
     }
 
+    const hadJoinPassword = Boolean(room.joinPassword);
     room.joinPassword = await hashPasswordAsync(cleanNewPassword);
     room.isPrivate = true; // Implicitly private if it has a join password
 
     await room.save();
     invalidateCachedRoom(room.id);
     if (room.alias) invalidateCachedRoom(room.alias);
+
+    const pwAction = hadJoinPassword ? 'changed' : 'set';
+    logger.info(`Join password ${pwAction} for room '${room.id}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
+    _broadcastToAdmins(
+      room.id,
+      'activity',
+      hadJoinPassword
+        ? 'Admin changed the room join password.'
+        : 'Admin set a join password. Room is now private.'
+    );
+    try {
+      const entry = await AuditLog.create({
+        roomId: room.id,
+        type: 'join_password_updated',
+        details: { action: pwAction },
+        ip: extractIp(req),
+        userAgent: req.headers['user-agent'] || '',
+      });
+      _broadcastToAdmins(room.id, 'audit_log', entry);
+    } catch (auditErr) {
+      logger.warn('Failed to write join_password_updated audit log:', auditErr?.message);
+    }
 
     res.json({ success: true });
   } catch (error) {
@@ -635,12 +666,30 @@ router.delete('/admin/joinPassword', adminLimiter, adminAuthWithAudit, async (re
     const room = await loadCustomRoomForMutation(req, res);
     if (!room) return;
 
+    const hadPassword = Boolean(room.joinPassword || room.isPrivate);
     room.joinPassword = undefined;
     room.isPrivate = false; // Make the room public again
 
     await room.save();
     invalidateCachedRoom(room.id);
     if (room.alias) invalidateCachedRoom(room.alias);
+
+    if (hadPassword) {
+      logger.info(`Join password removed for room '${room.id}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'} (room is now public).`);
+      _broadcastToAdmins(room.id, 'activity', 'Admin removed the join password. Room is now public.');
+      try {
+        const entry = await AuditLog.create({
+          roomId: room.id,
+          type: 'join_password_removed',
+          details: {},
+          ip: extractIp(req),
+          userAgent: req.headers['user-agent'] || '',
+        });
+        _broadcastToAdmins(room.id, 'audit_log', entry);
+      } catch (auditErr) {
+        logger.warn('Failed to write join_password_removed audit log:', auditErr?.message);
+      }
+    }
 
     res.json({ success: true });
   } catch (error) {

@@ -803,8 +803,8 @@ const sharedInputTextMetrics = css`
   padding: 0.75rem;
   border: 1px solid transparent;
   border-radius: 0.75rem;
-  font-family: inherit;
-  font-size: 1rem;
+  font-family: var(--chat-font-family, inherit);
+  font-size: calc(1rem * var(--chat-font-scale, 1));
   line-height: 1.5;
   letter-spacing: inherit;
   word-spacing: inherit;

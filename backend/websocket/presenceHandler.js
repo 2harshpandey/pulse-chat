@@ -6,10 +6,12 @@ const logger = require('../logger');
 const User = require('../models/user');
 const Message = require('../models/message');
 const Room = require('../models/room');
+const ChatState = require('../models/chatState');
 const AuditLog = require('../models/auditLog');
 const { timingSafeEqualStr, generateSessionToken, verifySignedSessionToken, hashSessionToken, hasStoredSessionToken } = require('../security');
 const { verifyActiveSessionToken, doesTokenMatchInMemorySession, isSocketSessionValid } = require('../sessionService');
 const { extractIp, generateDeviceHash, toPublicClientMessage, isUserBlocked, isLoginLocked, toSafeLoggedInUserList } = require('../middleware');
+const { sanitizeChatFontId } = require('../fonts');
 const {
   getRoomState,
   userFingerprints,
@@ -210,7 +212,9 @@ const enforceJoinAccessPolicy = async ({ ws, roomId, userId, username, wsIp, wsU
       ip: wsIp,
       userAgent: wsUa,
     });
+    logger.warn(`Blocked user '${username}' (${userId}) denied WebSocket join to room '${roomId}'.`);
     broadcastToAdmins(roomId, 'audit_log', { type: 'join_failed_blocked', details: { userId, username }, timestamp: new Date() });
+    broadcastToAdmins(roomId, 'activity', `Join attempt blocked: Blocked user '${username}' attempted to enter.`);
     terminateJoinWithError(ws, { type: 'force_logout', message: 'You have been blocked from this chat room.' });
     return false;
   }
@@ -506,6 +510,20 @@ const handleUserJoin = async ({
   if (!conflictRes.ok) return;
   const { reconnectedFromPending, isWithinPickerGrace, trimmedLower } = conflictRes;
 
+  // Hydrate persisted room font BEFORE mutating presence/session maps if room state was pruned or cold
+  if (!roomState.chatFontLoaded && mongoose.connection.readyState === 1) {
+    try {
+      const fontDoc = await ChatState.findOne({ roomId }).select('chatFont').lean();
+      roomState.chatFont = sanitizeChatFontId(fontDoc?.chatFont ?? roomState.chatFont);
+      roomState.chatFontLoaded = true;
+    } catch (fontErr) {
+      logger.warn('Failed to hydrate room chatFont on join:', fontErr?.message);
+    }
+  }
+  if (ws.readyState !== undefined && ws.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
   if (isWithinPickerGrace) {
     roomState.filePickerPresenceByUsername?.delete(trimmedLower);
   }
@@ -588,6 +606,7 @@ const handleUserJoin = async ({
     userId,
     username,
     roomId,
+    chatFont: sanitizeChatFontId(roomState.chatFont),
   }));
 
   // Persist hashed session token to MongoDB User document (never store plaintext tokens)

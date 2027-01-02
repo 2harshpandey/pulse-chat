@@ -4,7 +4,6 @@ import { Button, Input, TextArea } from './admin.layout.styles';
 
 export const SettingsStack = styled.div`
   width: 100%;
-  max-width: 720px;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -13,6 +12,30 @@ export const SettingsStack = styled.div`
   @media (max-width: 600px) {
     gap: 1rem;
     padding-bottom: 1rem;
+  }
+`;
+
+export const SettingsGrid = styled.div`
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+`;
+
+export const SettingsColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+
+  @media (max-width: 1024px) {
+    gap: 1rem;
   }
 `;
 
@@ -197,7 +220,6 @@ export const SettingsIdMetaRow = styled.div`
   flex-wrap: wrap;
   gap: 0.65rem;
   width: 100%;
-  max-width: 480px;
 `;
 
 export const SettingsIdChip = styled.div`
@@ -253,7 +275,6 @@ export const SettingsFieldsGroup = styled.div`
   flex-direction: column;
   gap: 1rem;
   width: 100%;
-  max-width: 480px;
 `;
 
 export const SettingsField = styled.div`
@@ -352,7 +373,6 @@ export const SettingsActionRow = styled.div`
   gap: 0.75rem;
   flex-wrap: wrap;
   width: 100%;
-  max-width: 480px;
 `;
 
 export const SettingsPrimaryButton = styled(Button)`
@@ -423,7 +443,6 @@ export const SettingsDangerOutlineButton = styled.button`
 
 export const SettingsInlineAlert = styled.div<{ $variant: 'success' | 'error' }>`
   width: 100%;
-  max-width: 480px;
   padding: 0.8rem 0.95rem;
   border-radius: 10px;
   display: flex;

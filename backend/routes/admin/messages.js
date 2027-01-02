@@ -1,14 +1,17 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const logger = require('../../logger');
 const Message = require('../../models/message');
 const MessageEvent = require('../../models/messageEvent');
 const AuditLog = require('../../models/auditLog');
 const Room = require('../../models/room');
+const ChatState = require('../../models/chatState');
 const { getRoomState } = require('../../state');
 const { adminLimiter, adminAuth, extractIp, toClientMessage, toPublicClientMessage } = require('../../middleware');
 const { unpinIfPinned } = require('../../websocket/pinnedManager');
 const { batchDeleteCloudinaryAssets, extractMediaRecordsFromEvents } = require('../../security');
 const { markRepliesAsDeleted } = require('../../roomAccess');
+const { sanitizeChatFontId } = require('../../fonts');
 const {
   AUDIO_EXT_RE,
   AUDIO_URL_OR_EXT_RE,
@@ -114,6 +117,15 @@ module.exports = (wss, broadcasts) => {
       const oldestCursor = oldestCursorRaw ? new Date(oldestCursorRaw).toISOString() : null;
 
       const roomState = getRoomState(roomId);
+      if (!roomState.chatFontLoaded && mongoose.connection.readyState === 1) {
+        try {
+          const fontDoc = await ChatState.findOne({ roomId }).select('chatFont').lean();
+          roomState.chatFont = sanitizeChatFontId(fontDoc?.chatFont ?? roomState.chatFont);
+          roomState.chatFontLoaded = true;
+        } catch (fontErr) {
+          logger.warn('Failed to hydrate chatFont for chat-preview:', fontErr?.message);
+        }
+      }
       const now = Date.now();
       const pinnedMessages = Array.isArray(roomState?.pinnedMessages)
         ? roomState.pinnedMessages
@@ -130,6 +142,7 @@ module.exports = (wss, broadcasts) => {
         hasMore,
         oldestCursor,
         pinnedMessages,
+        chatFont: sanitizeChatFontId(roomState?.chatFont),
       });
     } catch (err) {
       logger.error('Failed to load admin chat preview:', err);
@@ -139,6 +152,8 @@ module.exports = (wss, broadcasts) => {
 
   router.get('/api/admin/export-full-db', adminLimiter, adminAuth, async (req, res) => {
     if (!req.isSuperAdmin) return res.status(403).json({ error: 'Forbidden' });
+    logger.info('Super Admin exported full database backup.');
+    broadcastToAdmins('me', 'activity', 'Super Admin exported full database backup.');
     const cursor = Message.find({}).sort({ createdAt: 1 }).lean().cursor();
     return streamJsonArrayExport({
       res,
@@ -154,6 +169,8 @@ module.exports = (wss, broadcasts) => {
       if (!req.isSuperAdmin || (req.roomId !== 'me' && req.roomId !== 'global')) {
         return res.status(403).json({ error: 'Forbidden: Super Admin only' });
       }
+      logger.info('Super Admin exported all rooms message logs.');
+      broadcastToAdmins('me', 'activity', 'Super Admin exported all rooms message logs.');
       const [rooms, totalMessages] = await Promise.all([
         Room.find({}, 'id name alias').sort({ createdAt: -1 }).limit(1000).lean(),
         Message.countDocuments({})
@@ -221,6 +238,8 @@ module.exports = (wss, broadcasts) => {
 
   router.get('/api/admin/export-messages', adminLimiter, adminAuth, async (req, res) => {
     const roomId = req.roomId;
+    logger.info(`Message logs exported for room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
+    broadcastToAdmins(roomId, 'activity', 'Admin exported room message logs.');
     const cursor = Message.find({ roomId }).sort({ createdAt: 1 }).lean().cursor();
     return streamJsonArrayExport({
       res,
@@ -713,7 +732,14 @@ module.exports = (wss, broadcasts) => {
             userAgent: req.headers['user-agent'] || '',
           });
           broadcastToAdmins(roomId, 'audit_log', auditEntry);
-          broadcastToAdmins(roomId, 'activity', `${messageIds.length} message(s) vanished from frontend by super admin (retained in DB).`);
+          logger.info(`Super Admin vanished ${messageIds.length} message(s) from frontend in room '${roomId}'.`);
+          broadcastToAdmins(
+            roomId,
+            'activity',
+            (roomId === 'me' || roomId === 'global')
+              ? `${messageIds.length} message(s) vanished from frontend by super admin (retained in DB).`
+              : `${messageIds.length} message(s) hidden from chat by admin.`
+          );
         } else {
           const updatedMessages = await Message.find({ roomId, id: { $in: finalTargetMessageIds } }).lean();
           broadcast(roomId, { type: 'bulk_update', messages: updatedMessages.map(toPublicClientMessage) });
@@ -725,6 +751,7 @@ module.exports = (wss, broadcasts) => {
             userAgent: req.headers['user-agent'] || '',
           });
           broadcastToAdmins(roomId, 'audit_log', auditEntry);
+          logger.info(`Admin hid ${messageIds.length} message(s) from frontend in room '${roomId}'.`);
           broadcastToAdmins(roomId, 'activity', `${messageIds.length} message(s) hidden from frontend by admin.`);
         }
 
@@ -781,7 +808,14 @@ module.exports = (wss, broadcasts) => {
             userAgent: req.headers['user-agent'] || '',
           });
           broadcastToAdmins(roomId, 'audit_log', auditEntry);
-          broadcastToAdmins(roomId, 'activity', `${messageIds.length} message(s) permanently deleted (vanished) and history scrubbed by super admin.`);
+          logger.info(`Super Admin permanently deleted (vanished) ${messageIds.length} message(s) in room '${roomId}'.`);
+          broadcastToAdmins(
+            roomId,
+            'activity',
+            (roomId === 'me' || roomId === 'global')
+              ? `${messageIds.length} message(s) permanently deleted (vanished) and history scrubbed by super admin.`
+              : `${messageIds.length} message(s) deleted by admin.`
+          );
         } else {
           await Message.updateMany(
             messageTargetQuery,
@@ -812,6 +846,7 @@ module.exports = (wss, broadcasts) => {
             userAgent: req.headers['user-agent'] || '',
           });
           broadcastToAdmins(roomId, 'audit_log', auditEntry);
+          logger.info(`Admin deleted ${messageIds.length} message(s) (bubble preserved) in room '${roomId}'.`);
           broadcastToAdmins(roomId, 'activity', `${messageIds.length} message(s) scrubbed from database (bubble preserved) and history deleted by admin.`);
         }
       }

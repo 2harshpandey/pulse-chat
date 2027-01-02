@@ -140,5 +140,10 @@ describe('Audit Log Label Formatting and SecurityTab', () => {
       expect(styleText).toContain('--card-dark-bg:var(--bg-secondary)');
       expect(styleText).toContain('--card-dark-bg:linear-gradient(135deg,rgba(239,68,68,0.14),rgba(127,29,29,0.28))');
     });
+
+    it('formats join password security audit logs cleanly', () => {
+      expect(auditTypeLabel('join_password_updated')).toBe('Join Password Updated');
+      expect(auditTypeLabel('join_password_removed')).toBe('Join Password Removed (Room Made Public)');
+    });
   });
 });

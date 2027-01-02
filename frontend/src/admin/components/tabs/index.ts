@@ -5,6 +5,7 @@ export * from './ReportsTab';
 export * from './AccessLinksTab';
 export * from './SecurityTab';
 export * from './LiveActivityTab';
+export * from './AppearanceTab';
 export * from './ServerLogsTab';
 export * from './AllRoomsTab';
 export * from './RoomSettingsTab';

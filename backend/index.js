@@ -265,16 +265,22 @@ app.use('/api/rooms', roomsRouter);
 // ---------------------------------------------------------------------------
 // Load persisted chat state from MongoDB
 // ---------------------------------------------------------------------------
+const { sanitizeChatFontId } = require('./fonts');
+
 let chatStateLoaded = false;
 const loadGlobalChatState = async () => {
   if (chatStateLoaded || mongoose.connection.readyState !== 1) return;
   try {
     const states = await ChatState.find({});
     states.forEach(state => {
+      const roomState = getRoomState(state.roomId);
       if (state.frontendHiddenBefore) {
-        const roomState = getRoomState(state.roomId);
         roomState.frontendHiddenBefore = new Date(state.frontendHiddenBefore);
       }
+      if (state.chatFont) {
+        roomState.chatFont = sanitizeChatFontId(state.chatFont);
+      }
+      roomState.chatFontLoaded = true;
     });
     chatStateLoaded = true;
     logger.info(`Loaded chat state for ${states.length} rooms.`);

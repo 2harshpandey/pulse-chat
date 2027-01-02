@@ -22,6 +22,7 @@ import {
   AccessLinksTab,
   SecurityTab,
   LiveActivityTab,
+  AppearanceTab,
   ServerLogsTab,
   AllRoomsTab,
   RoomSettingsTab,
@@ -158,6 +159,9 @@ const Admin = () => {
         <TabButton active={admin.activeTab === 'activity'} onClick={() => admin.setActiveTab('activity')}>
           Live Activity
         </TabButton>
+        <TabButton active={admin.activeTab === 'appearance'} onClick={() => admin.setActiveTab('appearance')}>
+          Appearance
+        </TabButton>
         {(admin.roomId === 'me' || admin.roomId === 'global') && (
           <>
             <TabButton active={admin.activeTab === 'logs'} onClick={() => admin.setActiveTab('logs')}>
@@ -183,6 +187,7 @@ const Admin = () => {
         {admin.activeTab === 'access' && <AccessLinksTab admin={admin} />}
         {admin.activeTab === 'security' && <SecurityTab admin={admin} />}
         {admin.activeTab === 'activity' && <LiveActivityTab admin={admin} />}
+        {admin.activeTab === 'appearance' && <AppearanceTab admin={admin} />}
         {(admin.roomId === 'me' || admin.roomId === 'global') && admin.activeTab === 'logs' && (
           <ServerLogsTab admin={admin} />
         )}

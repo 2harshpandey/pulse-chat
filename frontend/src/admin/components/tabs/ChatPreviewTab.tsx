@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties } from 'react';
 import styled, { keyframes } from 'styled-components';
 import type { AdminController } from '../../hooks';
 import { MessagesList } from '../../../chat/components/MessagesList';
 import { getMessageElementId, sanitizeMediaUrl } from '../../../chat/utils';
+import { DEFAULT_CHAT_FONT_ID, ensureChatFontLoaded, getChatFontCssVars, sanitizeChatFontId, type ChatFontId } from '../../../shared/chatFonts';
 import type { Message } from '../../../chat/types';
 import {
   MessagesHeaderRow,
@@ -256,6 +257,7 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
   const { apiUrl, apiHeaders, roomId } = admin;
   const [messages, setMessages] = useState<Message[]>([]);
   const [pinnedMessages, setPinnedMessages] = useState<Array<{ id: string }>>([]);
+  const [chatFont, setChatFont] = useState<ChatFontId>(DEFAULT_CHAT_FONT_ID);
   const [hasMore, setHasMore] = useState(false);
   const [oldestCursor, setOldestCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -359,6 +361,11 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
         const nextPinned = Array.isArray(data?.pinnedMessages)
           ? data.pinnedMessages.filter((p: any) => p && typeof p.id === 'string' && p.id)
           : [];
+        if (data?.chatFont !== undefined) {
+          const safeFont = sanitizeChatFontId(data.chatFont);
+          setChatFont(safeFont);
+          ensureChatFontLoaded(safeFont);
+        }
 
         if (mode === 'older') {
           setMessages((prev) => {
@@ -405,6 +412,7 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
   useEffect(() => {
     setMessages([]);
     setPinnedMessages([]);
+    setChatFont(DEFAULT_CHAT_FONT_ID);
     setHasMore(false);
     setOldestCursor(null);
     setLightboxUrl(null);
@@ -524,7 +532,10 @@ export function ChatPreviewTab({ admin }: ChatPreviewTabProps) {
         </ErrorBanner>
       )}
 
-      <PreviewViewport data-testid="admin-chat-preview">
+      <PreviewViewport
+        data-testid="admin-chat-preview"
+        style={getChatFontCssVars(chatFont) as CSSProperties}
+      >
         <PreviewScrollArea ref={scrollAreaRef}>
           {isLoading ? (
             <SkeletonWrap aria-label="Loading chat preview" role="status">

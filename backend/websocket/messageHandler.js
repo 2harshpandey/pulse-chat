@@ -251,6 +251,7 @@ const handleEdit = async ({ ws, parsedMessage, wss, broadcastToAdmins }) => {
       timestamp: new Date().toISOString(),
     });
     await event.save();
+    logger.info(`Message (ID: ${messageId}) edited in room '${roomId}' by '${username}'.`);
     broadcastToAdmins(roomId, 'history', event);
     broadcastToAdmins(roomId, 'activity', `Message (ID: ${messageId}) edited by '${username}'. New text: "${safeText}"`);
   } catch (e) {
@@ -397,6 +398,7 @@ const handleDeleteForEveryone = async ({ ws, parsedMessage, wss, broadcastToAdmi
         }
       ).catch(e => logger.error('Failed to update MessageEvent on delete:', e));
 
+      logger.info(`Message (ID: ${messageId}) deleted in room '${roomId}' by '${operatorUsername}'.`);
       broadcastToAdmins(roomId, 'history', event);
       broadcastToAdmins(roomId, 'activity', `Message (ID: ${messageId}) deleted by '${operatorUsername}'.`);
     } catch (e) {
@@ -644,6 +646,7 @@ const handleNewMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins, _br
       const textPreview = messageDoc.text ? (messageDoc.text.length > 80 ? messageDoc.text.slice(0, 80) + '...' : messageDoc.text) : '[Message]';
       messageSummary = `New message from '${username}': "${textPreview}"`;
     }
+    logger.info(`New ${messageDoc.type || 'text'} message in room '${roomId}' by '${username}' (ID: ${messageDoc.id}).`);
     broadcastToAdmins(roomId, 'activity', messageSummary);
   } catch (e) {
     logger.error('Failed to handle message event logging:', e);

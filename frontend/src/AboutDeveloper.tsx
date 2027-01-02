@@ -23,8 +23,11 @@ const sheen = keyframes`
 
 const PageShell = styled.main`
   position: fixed;
-  inset: 0;
-  height: 100dvh;
+  top: var(--migration-banner-height, 0px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(100dvh - var(--migration-banner-height, 0px));
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;

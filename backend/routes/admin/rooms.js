@@ -11,8 +11,9 @@ const ChatState = require('../../models/chatState');
 const User = require('../../models/user');
 const TempLink = require('../../models/tempLink');
 const { batchDeleteCloudinaryAssets, extractMediaRecordsFromEvents } = require('../../security');
-const { deleteRoomState } = require('../../state');
+const { deleteRoomState, getRoomState } = require('../../state');
 const { adminLimiter, adminAuth, extractIp } = require('../../middleware');
+const { ALLOWED_CHAT_FONTS, validateChatFontId, sanitizeChatFontId } = require('../../fonts');
 
 const cleanupRoomMediaAssets = async (roomIdentifiers) => {
   try {
@@ -139,14 +140,89 @@ module.exports = (wss, broadcasts) => {
         userAgent: req.headers['user-agent'] || '',
         timestamp: new Date(),
       });
+      logger.info(`Super Admin deleted room '${room.id}' (${room.name || 'Room'}).`);
       if (typeof broadcastToAdmins === 'function') {
         broadcastToAdmins('me', 'audit_log', auditEntry);
+        broadcastToAdmins('me', 'activity', `Super Admin deleted room '${room.id}' (${room.name || 'Room'}).`);
       }
 
       res.json({ success: true, message: 'Room deleted successfully' });
     } catch (error) {
       logger.error('Error deleting room by super admin:', error);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // --- Per-Room Chat Font (available for /me via /admin/me or super admin, /global, and all custom rooms) ---
+  router.get('/api/admin/room-font', adminLimiter, adminAuth, async (req, res) => {
+    try {
+      const roomId = req.roomId;
+      const doc = await ChatState.findOne({ roomId }).select('chatFont').lean();
+      const chatFont = sanitizeChatFontId(doc?.chatFont ?? getRoomState(roomId).chatFont);
+      const roomState = getRoomState(roomId);
+      roomState.chatFont = chatFont;
+      roomState.chatFontLoaded = true;
+      res.json({
+        roomId,
+        chatFont,
+        allowedFonts: ALLOWED_CHAT_FONTS,
+      });
+    } catch (error) {
+      logger.error('Failed to fetch room chat font:', error);
+      res.status(500).json({ error: 'Failed to load room font setting.' });
+    }
+  });
+
+  router.put('/api/admin/room-font', adminLimiter, adminAuth, async (req, res) => {
+    try {
+      const roomId = req.roomId;
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const validFont = validateChatFontId(body.chatFont);
+      if (!validFont) {
+        return res.status(400).json({ error: 'Invalid font selection.' });
+      }
+
+      const roomState = getRoomState(roomId);
+      const prevDoc = await ChatState.findOneAndUpdate(
+        { roomId: String(roomId) },
+        { $set: { roomId: String(roomId), chatFont: validFont } },
+        { upsert: true, new: false }
+      ).lean();
+
+      const previousFont = sanitizeChatFontId(prevDoc?.chatFont ?? roomState.chatFont);
+      roomState.chatFont = validFont;
+      roomState.chatFontLoaded = true;
+
+      const payload = JSON.stringify({ type: 'room_font_updated', chatFont: validFont, roomId });
+      if (wss && wss.clients) {
+        wss.clients.forEach((client) => {
+          if (client.readyState === 1 && !client.isAdmin && client.roomId === roomId) {
+            try {
+              client.send(payload);
+            } catch (_) {}
+          }
+        });
+      }
+
+      if (previousFont !== validFont) {
+        const logActor = req.isSuperAdmin ? 'Super Admin' : 'Admin';
+        // Never reveal Super Admin identity in a public/custom room's own Live Activity feed
+        const activityActor = (roomId === 'me' || roomId === 'global') ? logActor : 'Admin';
+        logger.info(`${logActor} changed chat font for room '${roomId}' from '${previousFont}' to '${validFont}'.`);
+
+        if (typeof broadcastToAdmins === 'function') {
+          broadcastToAdmins(
+            roomId,
+            'activity',
+            `${activityActor} changed chat font from '${previousFont}' to '${validFont}'.`
+          );
+        }
+      }
+
+      res.json({ success: true, roomId, chatFont: validFont });
+    } catch (error) {
+      logger.error('Failed to update room chat font:', error);
+      res.status(500).json({ error: 'Failed to update room font.' });
     }
   });
 
@@ -160,6 +236,10 @@ module.exports = (wss, broadcasts) => {
       const room = await Room.findByIdOrAlias(roomId);
       const roomIdentifiers = Array.from(new Set([roomId, room?.id, room?.alias].filter(Boolean)));
       await purgeRoomAndNotifyClients(roomIdentifiers, { id: room ? room.id : roomId });
+      logger.info(`Room '${roomId}' was deleted by its room admin.`);
+      if (typeof broadcastToAdmins === 'function') {
+        broadcastToAdmins('me', 'activity', `Room '${roomId}' was deleted by its room admin.`);
+      }
 
       res.json({ success: true });
     } catch (error) {

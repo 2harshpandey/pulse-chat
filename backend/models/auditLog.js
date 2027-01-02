@@ -32,6 +32,8 @@ const auditLogSchema = new mongoose.Schema({
       'messages_deleted_bubble',
       'messages_deleted_disappear',
       'room_deleted',
+      'join_password_updated',
+      'join_password_removed',
     ],
   },
   details: {

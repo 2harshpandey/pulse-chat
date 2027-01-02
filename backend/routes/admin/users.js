@@ -78,6 +78,7 @@ module.exports = (wss, broadcasts) => {
       ip: extractIp(req),
       userAgent: req.headers['user-agent'] || '',
     });
+    logger.info(`User '${username}' (${userId}) was force-logged out from room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
     broadcastToAdmins(roomId, 'user_force_logged_out', { userId, username });
     broadcastToAdmins(roomId, 'activity', `User '${username}' was force-logged out by admin.`);
     broadcastOnlineUsers(roomId);
@@ -134,6 +135,7 @@ module.exports = (wss, broadcasts) => {
       ip: extractIp(req),
       userAgent: req.headers['user-agent'] || '',
     });
+    logger.info(`${req.isSuperAdmin ? 'Super Admin' : 'Admin'} force-logged out ALL ${affectedUsers.length} user(s) in room '${roomId}'.`);
     broadcastToAdmins(roomId, 'activity', `Admin force-logged out ALL ${affectedUsers.length} user(s).`);
     broadcastOnlineUsers(roomId);
     res.json({ success: true, message: `Force-logged out ${affectedUsers.length} user(s).` });
@@ -278,6 +280,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`User '${username || 'Unknown'}' (${userId}) was blocked in room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'user_blocked', blockedUser);
       broadcastToAdmins(roomId, 'activity', `User '${username || 'Unknown'}' has been blocked.`);
       broadcastOnlineUsers(roomId);
@@ -319,6 +322,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`User '${blockedUser.username}' (${userId}) was unblocked in room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'user_unblocked', blockedUser);
       broadcastToAdmins(roomId, 'activity', `User '${blockedUser.username}' has been unblocked.`);
 

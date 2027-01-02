@@ -5,6 +5,7 @@ import { INITIAL_FIRST_ITEM_INDEX, INITIAL_HISTORY_BATCH_SIZE } from '../constan
 import { clearOverlayGuardHistoryEntry, getDeletedForMeIds, normalizeMessageId, setSessionToken } from '../utils';
 import { transferManager } from '../TransferManager';
 import { resetMessageWindow } from './chatWindowHelper';
+import { sanitizeChatFontId, type ChatFontId } from '../../shared/chatFonts';
 
 export interface WsMessageRouterContext {
   ws: React.MutableRefObject<WebSocket | null>;
@@ -51,6 +52,8 @@ export interface WsMessageRouterContext {
   isRoomJoinedRef: React.MutableRefObject<boolean>;
   setIsRoomJoined: React.Dispatch<React.SetStateAction<boolean>>;
   setIsConnected: React.Dispatch<React.SetStateAction<boolean>>;
+  setChatFont?: React.Dispatch<React.SetStateAction<ChatFontId>>;
+  canonicalRoomIdRef?: React.MutableRefObject<string | null>;
   pendingOutgoingQueueRef: React.MutableRefObject<string[]>;
   reconnectTimerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
   onSessionDisplaced?: () => void;
@@ -446,6 +449,12 @@ export function routeIncomingWsMessage(ctx: WsMessageRouterContext, eventData: s
     case 'auth_success':
       ctx.isRoomJoinedRef.current = true;
       ctx.setIsRoomJoined(true);
+      if (ctx.canonicalRoomIdRef && typeof messageData.roomId === 'string' && messageData.roomId.trim()) {
+        ctx.canonicalRoomIdRef.current = messageData.roomId.trim();
+      }
+      if (messageData.chatFont && ctx.setChatFont) {
+        ctx.setChatFont(sanitizeChatFontId(messageData.chatFont));
+      }
       if (messageData.sessionToken) {
         setSessionToken(messageData.sessionToken, ctx.roomId);
       }
@@ -457,6 +466,21 @@ export function routeIncomingWsMessage(ctx: WsMessageRouterContext, eventData: s
           }
         } catch (queueErr) {
           console.warn('Failed to flush queued outgoing frames after auth_success:', queueErr);
+        }
+      }
+      return;
+
+    case 'room_font_updated':
+      if (ctx.setChatFont) {
+        const hasRoomField = messageData.roomId !== undefined && messageData.roomId !== null && messageData.roomId !== '';
+        const incomingRoom = typeof messageData.roomId === 'string' ? messageData.roomId.trim().toLowerCase() : '';
+        const matchesRoom = !hasRoomField
+          ? true
+          : Boolean(incomingRoom) &&
+            (incomingRoom === ctx.roomId.toLowerCase() ||
+              (ctx.canonicalRoomIdRef?.current ? incomingRoom === ctx.canonicalRoomIdRef.current.toLowerCase() : false));
+        if (matchesRoom) {
+          ctx.setChatFont(sanitizeChatFontId(messageData.chatFont));
         }
       }
       return;

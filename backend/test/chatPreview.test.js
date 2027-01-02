@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 
 const Message = require('../models/message');
 const Room = require('../models/room');
+const ChatState = require('../models/chatState');
 const { getRoomState } = require('../state');
 const createAdminMessagesRouter = require('../routes/admin/messages');
 
@@ -15,6 +16,7 @@ describe('GET /api/admin/chat-preview', () => {
   let origAdminPassword;
   let origFind;
   let origRoomFind;
+  let origChatStateFindOne;
   let origReadyState;
 
   beforeEach(async () => {
@@ -26,6 +28,12 @@ describe('GET /api/admin/chat-preview', () => {
 
     origFind = Message.find;
     origRoomFind = Room.findByIdOrAlias;
+    origChatStateFindOne = ChatState.findOne;
+    ChatState.findOne = () => ({
+      select: () => ({
+        lean: async () => ({ chatFont: 'default' }),
+      }),
+    });
     Room.findByIdOrAlias = async (id) => (id === 'quietmeadow4821' ? { id: 'quietmeadow4821', isPrivate: true } : null);
 
     const router = createAdminMessagesRouter(null, {
@@ -45,10 +53,14 @@ describe('GET /api/admin/chat-preview', () => {
     process.env.ADMIN_PASSWORD = origAdminPassword;
     Message.find = origFind;
     Room.findByIdOrAlias = origRoomFind;
+    ChatState.findOne = origChatStateFindOne;
     if (origReadyState) {
       Object.defineProperty(mongoose.connection, 'readyState', origReadyState);
     }
-    getRoomState('quietmeadow4821').pinnedMessages = [];
+    const rs = getRoomState('quietmeadow4821');
+    rs.pinnedMessages = [];
+    rs.chatFont = 'default';
+    rs.chatFontLoaded = false;
     await new Promise((resolve) => server.close(resolve));
   });
 

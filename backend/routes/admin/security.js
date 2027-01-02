@@ -104,6 +104,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`Login lockdown enabled in room '${roomId}' (${type}) by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'lockdown_update', lockdown);
       broadcastToAdmins(
         roomId,
@@ -130,6 +131,7 @@ module.exports = (wss, broadcasts) => {
         ip: extractIp(req),
         userAgent: req.headers['user-agent'] || '',
       });
+      logger.info(`Login lockdown disabled in room '${roomId}' by ${req.isSuperAdmin ? 'Super Admin' : 'Admin'}.`);
       broadcastToAdmins(roomId, 'lockdown_update', { isActive: false });
       broadcastToAdmins(roomId, 'activity', `Login lockdown has been disabled.`);
 

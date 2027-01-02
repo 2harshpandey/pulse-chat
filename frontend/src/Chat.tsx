@@ -14,6 +14,7 @@ import {
   usePreserveVirtualKeyboard,
 } from './chat/utils';
 import { isTouchDevice } from './chat/constants';
+import { getChatFontCssVars } from './shared/chatFonts';
 import { audioCoordinator } from './chat/components/message';
 import {
   stepActiveVideoSpeed,
@@ -408,7 +409,7 @@ function ChatAuthenticated({ isMe, isTempLink }: ChatProps) {
         onCloseReactionsPopup={() => c.reactions.setReactionsPopup(null)}
       />
 
-      <AppContainer>
+      <AppContainer style={getChatFontCssVars(c.socket.chatFont) as React.CSSProperties}>
         <ChatHeader
           isConnected={c.socket.isConnected}
           isBrowserOnline={c.isBrowserOnline}

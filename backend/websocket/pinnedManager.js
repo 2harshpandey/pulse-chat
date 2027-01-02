@@ -284,6 +284,7 @@ const handleUnpinMessage = async ({ ws, parsedMessage, wss, broadcastToAdmins })
     }
 
     await unpinIfPinned(wss, roomId, [targetMsgId, messageId]);
+    logger.info(`Admin unpinned message '${targetMsgId}' in room '${roomId}'.`);
     if (typeof broadcastToAdmins === 'function') {
       broadcastToAdmins(roomId, 'activity', `Admin unpinned a message.`);
     }

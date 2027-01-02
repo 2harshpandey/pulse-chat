@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { DEFAULT_CHAT_FONT_ID, ensureChatFontLoaded, type ChatFontId } from '../../shared/chatFonts';
 import type { Message } from '../types';
 import type { UserProfile, PresenceActivity } from '../../UserContext';
 import { resolveApiBaseUrl, getSessionToken } from '../utils';
@@ -113,6 +114,17 @@ export function useChatWebSocket({
   const isRoomJoinedRef = useRef<boolean>(false);
   const pendingOutgoingQueueRef = useRef<string[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<UserProfile[]>([]);
+  const [chatFont, setChatFont] = useState<ChatFontId>(DEFAULT_CHAT_FONT_ID);
+  const canonicalRoomIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setChatFont(DEFAULT_CHAT_FONT_ID);
+    canonicalRoomIdRef.current = null;
+  }, [roomId]);
+
+  useEffect(() => {
+    ensureChatFontLoaded(chatFont);
+  }, [chatFont]);
   const lastPingAtRef = useRef<number>(Date.now());
   const lastHiddenTimeRef = useRef<number>(Date.now());
 
@@ -440,6 +452,8 @@ export function useChatWebSocket({
             isRoomJoinedRef,
             setIsRoomJoined,
             setIsConnected,
+            setChatFont,
+            canonicalRoomIdRef,
             pendingOutgoingQueueRef,
             reconnectTimerRef,
             onSessionDisplaced,
@@ -590,6 +604,7 @@ export function useChatWebSocket({
     isRoomJoinedRef,
     safeSend,
     onlineUsers,
+    chatFont,
     lastPingAtRef,
     setPresenceActivity,
     handleTyping,

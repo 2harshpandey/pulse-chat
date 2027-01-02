@@ -342,6 +342,9 @@ export function SecurityTab({ admin }: SecurityTabProps) {
                   {log.details?.remainingSeconds && <span>· Remaining: {log.details.remainingSeconds}s </span>}
                   {log.details?.type && log.type.includes('lockdown') && <span>· Duration: {log.details.type} </span>}
                   {log.details?.targetRoomId && <span>· Target Room: {log.details.targetRoomId} </span>}
+                  {log.details?.action && log.type === 'join_password_updated' && (
+                    <span>· {log.details.action === 'set' ? 'Password set (room made private)' : 'Password changed'} </span>
+                  )}
                   {log.ip && <span>· IP: {log.ip} </span>}
                 </div>
               </div>

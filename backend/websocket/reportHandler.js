@@ -142,6 +142,7 @@ const handleReportUser = async ({ ws, parsedMessage, broadcastToAdmins }) => {
     });
 
     const reportData = typeof report.toObject === 'function' ? report.toObject() : report;
+    logger.info(`User report in room '${roomId}': '${ws.username}' reported '${reportedUsername}'.`);
     broadcastToAdmins(roomId, 'user_reported', reportData);
     broadcastToAdmins(roomId, 'activity', `User report: '${ws.username}' reported '${reportedUsername}'.`);
 
